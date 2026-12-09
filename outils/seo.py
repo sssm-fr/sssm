@@ -28,12 +28,22 @@ PAGES = {
                      "Le service de santé et de secours médical (SSSM) des sapeurs-pompiers : histoire, missions, chiffres clés et cadre juridique, dont la loi du 7 avril 2026."),
     "integrer.html": ("Devenir médecin, infirmier ou pharmacien sapeur-pompier – SSSM.FR",
                       "Devenir médecin, infirmier, pharmacien, vétérinaire ou psychologue sapeur-pompier, volontaire ou professionnel : rôles, conditions et démarches étape par étape."),
+    "medecin-sapeur-pompier.html": ("Devenir médecin sapeur-pompier volontaire ou professionnel – SSSM.FR",
+        "Médecin sapeur-pompier : missions, grade de médecin capitaine, étudiants (aspirant, lieutenant), avancement, limite d'âge et démarches pour s'engager au SDIS."),
+    "infirmier-sapeur-pompier.html": ("Devenir infirmier sapeur-pompier volontaire (ISPV) – SSSM.FR",
+        "Infirmier sapeur-pompier : soins d'urgence sur protocoles, grades (infirmier, principal, en chef), étudiants infirmiers aspirants et démarches pour s'engager."),
+    "pharmacien-sapeur-pompier.html": ("Devenir pharmacien sapeur-pompier – SSSM.FR",
+        "Pharmacien sapeur-pompier : pharmacie à usage intérieur du SDIS, risques NRBC, grade de pharmacien capitaine, étudiants et démarches pour s'engager."),
+    "veterinaire-sapeur-pompier.html": ("Devenir vétérinaire sapeur-pompier – SSSM.FR",
+        "Vétérinaire sapeur-pompier : interventions sur les animaux, chiens cynotechniques, grade de vétérinaire capitaine, étudiants et démarches pour s'engager."),
+    "psychologue-sapeur-pompier.html": ("Devenir psychologue sapeur-pompier – SSSM.FR",
+        "Psychologue sapeur-pompier : soutien psychologique des équipes, prévention des risques psychosociaux, statut d'expert psychologue et démarches."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
                         "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "integrer.html": "Intégrer le SSSM", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "ressources.html": "Ressources", "contact.html": "Contact"}
 
 
 def jsonld(page, url, titre, desc):
@@ -45,7 +55,8 @@ def jsonld(page, url, titre, desc):
     if page != "index.html":
         g.append({"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Accueil", "item": SITE + "/"},
-            {"@type": "ListItem", "position": 2, "name": NOMS.get(page, titre), "item": url}]})
+            *([{"@type": "ListItem", "position": 2, "name": "Intégrer le SSSM", "item": SITE + "/integrer.html"}] if "sapeur-pompier" in page else []),
+            {"@type": "ListItem", "position": 3 if "sapeur-pompier" in page else 2, "name": NOMS.get(page, titre), "item": url}]})
     return {"@context": "https://schema.org", "@graph": g}
 
 
