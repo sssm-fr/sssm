@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""
+SEO de sssm.fr
+--------------
+- titres et descriptions travaillés (mots que l'on cherche : devenir médecin
+  sapeur-pompier, infirmier sapeur-pompier volontaire…) ;
+- adresse de référence (canonical), aperçu de partage (Open Graph / Twitter),
+  données structurées (JSON-LD) dans chaque vraie page ;
+- sitemap.xml limité aux vraies pages (sans les anciennes adresses Wix qui redirigent).
+
+À relancer après chaque modification de page :
+    python3 outils/seo.py
+Le bloc généré dans chaque page est entre <!--seo--> et <!--/seo-->.
+"""
+import html, json, re, subprocess
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = "https://sssm.fr"
+IMG = SITE + "/assets/img/og-sssm.jpg"
+e = lambda s: html.escape(str(s), quote=True)
+
+PAGES = {
+    "index.html": ("Officiers de santé sapeurs-pompiers (SSSM) – SSSM.FR",
+                   "Médecins, infirmiers, pharmaciens, vétérinaires et psychologues sapeurs-pompiers : missions du service de santé et de secours médical (SSSM) et comment le rejoindre."),
+    "le-sssm.html": ("Le SSSM des sapeurs-pompiers : missions, histoire, cadre juridique – SSSM.FR",
+                     "Le service de santé et de secours médical (SSSM) des sapeurs-pompiers : histoire, missions, chiffres clés et cadre juridique, dont la loi du 7 avril 2026."),
+    "integrer.html": ("Devenir médecin, infirmier ou pharmacien sapeur-pompier – SSSM.FR",
+                      "Devenir médecin, infirmier, pharmacien, vétérinaire ou psychologue sapeur-pompier, volontaire ou professionnel : rôles, conditions et démarches étape par étape."),
+    "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
+                        "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
+    "contact.html": ("Contact et mentions légales – SSSM.FR",
+                     "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
+}
+NOMS = {"le-sssm.html": "Le SSSM", "integrer.html": "Intégrer le SSSM", "ressources.html": "Ressources", "contact.html": "Contact"}
+
+
+def jsonld(page, url, titre, desc):
+    g = [{"@type": "WebSite", "@id": SITE + "/#site", "url": SITE + "/", "name": "SSSM.FR",
+          "alternateName": "Le site des officiers de santé sapeurs-pompiers", "inLanguage": "fr",
+          "sameAs": ["https://www.facebook.com/sssm.fr/"]},
+         {"@type": "WebPage", "@id": url, "url": url, "name": titre, "description": desc, "inLanguage": "fr",
+          "isPartOf": {"@id": SITE + "/#site"}, "primaryImageOfPage": IMG}]
+    if page != "index.html":
+        g.append({"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Accueil", "item": SITE + "/"},
+            {"@type": "ListItem", "position": 2, "name": NOMS.get(page, titre), "item": url}]})
+    return {"@context": "https://schema.org", "@graph": g}
+
+
+def bloc(page, url, titre, desc):
+    ld = json.dumps(jsonld(page, url, titre, desc), ensure_ascii=False).replace("</", "<\\/")
+    return "<!--seo-->\n" + "\n".join([
+        f'<link rel="canonical" href="{url}">',
+        '<meta property="og:site_name" content="SSSM.FR">',
+        '<meta property="og:locale" content="fr_FR">',
+        f'<meta property="og:image" content="{IMG}">',
+        '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:alt" content="SSSM.FR, officiers de santé sapeurs-pompiers">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<script type="application/ld+json">{ld}</script>']) + "\n<!--/seo-->"
+
+
+def setmeta(s, attr, name, val):
+    """Remplace ou ajoute <meta attr="name" content="…">"""
+    pat = re.compile(rf'<meta {attr}="{re.escape(name)}" content="[^"]*">')
+    tag = f'<meta {attr}="{name}" content="{e(val)}">'
+    return pat.sub(lambda m: tag, s, count=1) if pat.search(s) else s.replace("</head>", tag + "\n</head>", 1)
+
+
+def main():
+    for page, (titre, desc) in PAGES.items():
+        f = ROOT / page
+        s = f.read_text("utf-8")
+        url = SITE + "/" + ("" if page == "index.html" else page)
+        s = re.sub(r"<title>[^<]*</title>", lambda m: f"<title>{e(titre)}</title>", s, count=1)
+        s = re.sub(r"\n?<!--seo-->.*?<!--/seo-->", "", s, flags=re.S)
+        s = setmeta(s, "name", "description", desc)
+        s = setmeta(s, "property", "og:title", titre)
+        s = setmeta(s, "property", "og:description", desc)
+        s = setmeta(s, "property", "og:type", "website")
+        s = setmeta(s, "property", "og:url", url)
+        s = s.replace("</head>", bloc(page, url, titre, desc) + "\n</head>", 1)
+        f.write_text(s, "utf-8")
+        print("✓", page)
+
+    # la page 404 ne doit pas être indexée
+    p404 = ROOT / "404.html"
+    s = p404.read_text("utf-8")
+    if 'name="robots"' not in s:
+        p404.write_text(s.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1), "utf-8")
+
+    def lastmod(p):
+        st = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", p], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%cs", "--", p], capture_output=True, text=True).stdout.strip()
+        return date.today().isoformat() if st or not out else out
+    xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for p in PAGES:
+        xml.append(f"  <url><loc>{SITE}/{'' if p == 'index.html' else p}</loc><lastmod>{lastmod(p)}</lastmod></url>")
+    xml.append("</urlset>")
+    (ROOT / "sitemap.xml").write_text("\n".join(xml) + "\n", "utf-8")
+    print("✓ sitemap.xml (sans les anciennes adresses qui redirigent)")
+
+
+if __name__ == "__main__":
+    main()
