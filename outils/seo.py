@@ -42,12 +42,14 @@ PAGES = {
         "Psychologue sapeur-pompier : soutien psychologique des équipes, prévention des risques psychosociaux, statut d'expert psychologue et démarches."),
     "actualites.html": ("Actualités du SSSM : textes officiels, formation, santé des sapeurs-pompiers – SSSM.FR",
                         "Chaque semaine, l'actualité des officiers de santé sapeurs-pompiers : textes officiels, formation, santé des sapeurs-pompiers, congrès et vie des SSSM."),
+    "emploi.html": ("Emploi SSSM : offres de médecin, infirmier, pharmacien de sapeurs-pompiers – SSSM.FR",
+                    "Offres d'emploi en cours dans les SDIS pour les médecins, infirmiers, cadres de santé, pharmaciens et psychologues de sapeurs-pompiers, mises à jour chaque semaine."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
                         "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "ressources.html": "Ressources", "contact.html": "Contact"}
 
 
 def jsonld(page, url, titre, desc):
@@ -102,6 +104,28 @@ def actus_html(limit=None):
         for n in a[:limit])
 
 
+METIERS = {"Médecin": "#9e0c24", "Infirmier": "#0b5d63", "Pharmacien": "#14263b", "Psychologue": "#6a3d8f", "Vétérinaire": "#8a5a12", "Cadre de santé": "#2f6b2f"}
+
+
+def emplois_html(accueil=False):
+    auj = date.today().isoformat()
+    a = [o for o in json.loads((ROOT / "emplois.json").read_text("utf-8")) if not o["limite"] or o["limite"] >= auj]
+    if accueil:
+        a = sorted(a, key=lambda o: o["publie"] or "", reverse=True)[:3]
+    else:
+        a = sorted(a, key=lambda o: o["limite"] or "9999")
+    out = []
+    for o in a:
+        dates = (f'<li><b>Candidature avant le</b> {fdate(o["limite"])}</li>' if o["limite"] else "<li><b>Date limite</b> : voir l’annonce</li>")
+        if o["prise"]:
+            dates += f'<li><b>Prise de poste</b> {fdate(o["prise"])}</li>'
+        lieu = " – " + e(o["lieu"]) if o["lieu"] else ""
+        out.append(f'<article class="card job"><div class="when"><span class="tag" style="background:{METIERS.get(o["metier"], "#14263b")}">{e(o["metier"])}</span> {e(o["departement"])}</div>'
+                   f'<h3>{e(o["intitule"])}</h3><p class="emp">{e(o["employeur"])}{lieu}</p><p>{e(o["details"])}</p><ul class="dates">{dates}</ul>'
+                   f'<a class="more" href="{e(o["url"])}" rel="noopener">Voir l’annonce →</a></article>')
+    return "".join(out), len(a)
+
+
 def main():
     for page, (titre, desc) in PAGES.items():
         f = ROOT / page
@@ -118,6 +142,10 @@ def main():
         if page in ("index.html", "actualites.html"):
             pre = actus_html(3 if page == "index.html" else None)
             s = re.sub(r"<!--pre-->.*?<!--/pre-->", lambda m: f"<!--pre-->{pre}<!--/pre-->", s, count=1, flags=re.S)
+        if page in ("index.html", "emploi.html"):
+            pre = emplois_html(page == "index.html")[0]
+            s = re.sub(r"<!--pre-emploi-->.*?<!--/pre-emploi-->", lambda m: f"<!--pre-emploi-->{pre}<!--/pre-emploi-->", s, count=1, flags=re.S)
+            s = re.sub(r'<span id="nb-emplois">[^<]*</span>', f'<span id="nb-emplois">{emplois_html()[1]}</span>', s)
         f.write_text(s, "utf-8")
         print("✓", page)
 

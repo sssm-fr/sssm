@@ -194,3 +194,12 @@ a.card:hover{box-shadow:0 14px 34px rgba(13,27,42,.1);transform:translateY(-2px)
 .chip{font:inherit;font-size:.88rem;font-weight:600;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}
 .chip.on{background:#fff;color:var(--navy)}
 @media(max-width:900px){.actu-list.g2,.actu-list.g3{grid-template-columns:1fr}}
+/* Emploi */
+.job{display:flex;flex-direction:column}
+.job .when{font-size:.85rem;color:var(--muted);margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.job .tag{color:#fff;font-weight:700;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+.job .emp{color:var(--ink);font-weight:600;margin-bottom:8px}
+.job p:not(.emp){flex:1}
+.job .dates{list-style:none;padding:0;margin:14px 0 0;font-size:.9rem;color:var(--muted)}
+.job .dates b{color:var(--ink);font-weight:600}
+.job .more{margin-top:12px}
