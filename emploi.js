@@ -1,5 +1,6 @@
 {
 const C={"Médecin":"#9e0c24","Infirmier":"#0b5d63","Pharmacien":"#14263b","Psychologue":"#6a3d8f","Vétérinaire":"#8a5a12","Cadre de santé":"#2f6b2f"};
+const S=[["medecins","Médecins",["Médecin"]],["infirmiers","Infirmiers et cadres de santé",["Infirmier","Cadre de santé"]],["pharmaciens","Pharmaciens",["Pharmacien"]],["psychologues","Psychologues",["Psychologue"]],["veterinaires","Vétérinaires",["Vétérinaire"]]];
 const M=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fd=d=>{const[y,m,j]=d.split("-");return (+j===1?"1er":+j)+" "+M[+m-1]+" "+y};
@@ -10,8 +11,8 @@ fetch("emplois.json",{cache:"no-cache"}).then(r=>r.json()).then(a=>{
  a=a.filter(o=>!o.limite||o.limite>=today);
  if(lim)a.sort((x,y)=>(y.publie||"").localeCompare(x.publie||""));else a.sort((x,y)=>(x.limite||"9999").localeCompare(y.limite||"9999"));
  const n=document.getElementById("nb-emplois");if(n)n.textContent=a.length;
- const draw=f=>{const l=a.filter(o=>!f||o.metier===f).slice(0,lim||999);box.innerHTML=l.map(card).join("")||"<p>Aucune offre en cours pour cette profession.</p>"};
- draw("");
- if(chips){const ms=[...new Set(a.map(o=>o.metier))];chips.innerHTML=["Toutes",...ms].map((t,i)=>`<button type="button" class="chip${i?"":" on"}" data-t="${i?t:""}">${t}</button>`).join("");chips.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;chips.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b));draw(b.dataset.t)}}
+ if(lim){box.innerHTML=a.slice(0,lim).map(card).join("")||"<p>Aucune offre en cours.</p>";return}
+ box.innerHTML=S.map(([id,t,ms])=>{const l=a.filter(o=>ms.includes(o.metier));return `<section class="job-sec" id="${id}"><h2 class="section-title">${t} <span class="nb">${l.length}</span></h2>${l.length?`<div class="grid g2 actu-list">${l.map(card).join("")}</div>`:`<p class="none">Aucune offre en cours repérée cette semaine.</p>`}</section>`}).join("");
+ if(chips)chips.innerHTML=S.map(([id,t,ms])=>`<a class="chip" href="#${id}">${t} (${a.filter(o=>ms.includes(o.metier)).length})</a>`).join("");
 }).catch(()=>{});
 }

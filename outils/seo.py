@@ -107,6 +107,10 @@ def actus_html(limit=None):
 METIERS = {"Médecin": "#9e0c24", "Infirmier": "#0b5d63", "Pharmacien": "#14263b", "Psychologue": "#6a3d8f", "Vétérinaire": "#8a5a12", "Cadre de santé": "#2f6b2f"}
 
 
+SECTIONS = [("medecins", "Médecins", ["Médecin"]), ("infirmiers", "Infirmiers et cadres de santé", ["Infirmier", "Cadre de santé"]),
+            ("pharmaciens", "Pharmaciens", ["Pharmacien"]), ("psychologues", "Psychologues", ["Psychologue"]), ("veterinaires", "Vétérinaires", ["Vétérinaire"])]
+
+
 def emplois_html(accueil=False):
     auj = date.today().isoformat()
     a = [o for o in json.loads((ROOT / "emplois.json").read_text("utf-8")) if not o["limite"] or o["limite"] >= auj]
@@ -123,7 +127,14 @@ def emplois_html(accueil=False):
         out.append(f'<article class="card job"><div class="when"><span class="tag" style="background:{METIERS.get(o["metier"], "#14263b")}">{e(o["metier"])}</span> {e(o["departement"])}</div>'
                    f'<h3>{e(o["intitule"])}</h3><p class="emp">{e(o["employeur"])}{lieu}</p><p>{e(o["details"])}</p><ul class="dates">{dates}</ul>'
                    f'<a class="more" href="{e(o["url"])}" rel="noopener">Voir l’annonce →</a></article>')
-    return "".join(out), len(a)
+    if accueil:
+        return "".join(out), len(a)
+    html_secs = []
+    for sid, titre, ms in SECTIONS:
+        cartes = [c for o, c in zip(a, out) if o["metier"] in ms]
+        corps = f'<div class="grid g2 actu-list">{"".join(cartes)}</div>' if cartes else '<p class="none">Aucune offre en cours repérée cette semaine.</p>'
+        html_secs.append(f'<section class="job-sec" id="{sid}"><h2 class="section-title">{titre} <span class="nb">{len(cartes)}</span></h2>{corps}</section>')
+    return "".join(html_secs), len(a)
 
 
 def main():
@@ -145,6 +156,11 @@ def main():
         if page in ("index.html", "emploi.html"):
             pre = emplois_html(page == "index.html")[0]
             s = re.sub(r"<!--pre-emploi-->.*?<!--/pre-emploi-->", lambda m: f"<!--pre-emploi-->{pre}<!--/pre-emploi-->", s, count=1, flags=re.S)
+            if page == "emploi.html":
+                auj = date.today().isoformat()
+                ok = [o for o in json.loads((ROOT / "emplois.json").read_text("utf-8")) if not o["limite"] or o["limite"] >= auj]
+                chips = "".join(f'<a class="chip" href="#{sid}">{t} ({sum(o["metier"] in ms for o in ok)})</a>' for sid, t, ms in SECTIONS)
+                s = re.sub(r'<div class="chips" id="chips-emploi">.*?</div>', lambda m: f'<div class="chips" id="chips-emploi">{chips}</div>', s, count=1, flags=re.S)
             s = re.sub(r'<span id="nb-emplois">[^<]*</span>', f'<span id="nb-emplois">{emplois_html()[1]}</span>', s)
         f.write_text(s, "utf-8")
         print("✓", page)

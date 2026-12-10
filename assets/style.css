@@ -203,3 +203,9 @@ a.card:hover{box-shadow:0 14px 34px rgba(13,27,42,.1);transform:translateY(-2px)
 .job .dates{list-style:none;padding:0;margin:14px 0 0;font-size:.9rem;color:var(--muted)}
 .job .dates b{color:var(--ink);font-weight:600}
 .job .more{margin-top:12px}
+.job-sec{scroll-margin-top:90px;padding-bottom:44px}
+.job-sec .section-title{display:flex;align-items:center;gap:12px}
+.job-sec .nb{font-family:Inter,sans-serif;font-size:.9rem;font-weight:700;background:var(--red);color:#fff;border-radius:999px;padding:2px 11px}
+.job-sec .none{color:var(--muted);margin:0}
+a.chip{text-decoration:none;display:inline-block}
+a.chip:hover{background:#fff;color:var(--navy)}
