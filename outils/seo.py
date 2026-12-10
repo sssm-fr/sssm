@@ -22,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://sssm.fr"
 IMG = SITE + "/assets/img/og-sssm.jpg"
 e = lambda s: html.escape(str(s), quote=True)
+# image d'aperçu propre à certaines pages (partage Facebook, LinkedIn…)
+OGIMG = {"emploi.html": "og-emploi.jpg", "agenda.html": "og-agenda.jpg", "actualites.html": "og-actualites.jpg", "volontaire.html": "og-volontaire.jpg"}
+img_de = lambda page: SITE + "/assets/img/" + OGIMG.get(page, "og-sssm.jpg")
 
 PAGES = {
     "index.html": ("Officiers de santé sapeurs-pompiers (SSSM) – SSSM.FR",
@@ -61,12 +64,21 @@ def jsonld(page, url, titre, desc):
           "alternateName": "Le site des officiers de santé sapeurs-pompiers", "inLanguage": "fr",
           "sameAs": ["https://www.facebook.com/sssm.fr/"]},
          {"@type": "WebPage", "@id": url, "url": url, "name": titre, "description": desc, "inLanguage": "fr",
-          "isPartOf": {"@id": SITE + "/#site"}, "primaryImageOfPage": IMG}]
+          "isPartOf": {"@id": SITE + "/#site"}, "primaryImageOfPage": img_de(page)}]
     if page != "index.html":
         g.append({"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Accueil", "item": SITE + "/"},
             *([{"@type": "ListItem", "position": 2, "name": "Intégrer le SSSM", "item": SITE + "/integrer.html"}] if "sapeur-pompier" in page else []),
             {"@type": "ListItem", "position": 3 if "sapeur-pompier" in page else 2, "name": NOMS.get(page, titre), "item": url}]})
+    if page == "agenda.html":
+        auj = date.today().isoformat()
+        for o in json.loads((ROOT / "agenda.json").read_text("utf-8")):
+            if o["type"] in ("Congrès", "Formation") and o["date"] and (o["fin"] or o["date"]) >= auj and o["lieu"]:
+                g.append({"@type": "Event", "name": o["titre"], "description": o["details"], "startDate": o["date"],
+                          "endDate": o["fin"] or o["date"], "eventStatus": "https://schema.org/EventScheduled",
+                          "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+                          "location": {"@type": "Place", "name": o["lieu"], "address": o["lieu"]}, "url": o["url"],
+                          "image": img_de(page)})
     return {"@context": "https://schema.org", "@graph": g}
 
 
@@ -76,7 +88,7 @@ def bloc(page, url, titre, desc):
         f'<link rel="canonical" href="{url}">',
         '<meta property="og:site_name" content="SSSM.FR">',
         '<meta property="og:locale" content="fr_FR">',
-        f'<meta property="og:image" content="{IMG}">',
+        f'<meta property="og:image" content="{img_de(page)}">',
         '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
         '<meta property="og:image:alt" content="SSSM.FR, officiers de santé sapeurs-pompiers">',
         '<meta name="twitter:card" content="summary_large_image">',
