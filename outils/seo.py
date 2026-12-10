@@ -44,12 +44,16 @@ PAGES = {
                         "Chaque semaine, l'actualité des officiers de santé sapeurs-pompiers : textes officiels, formation, santé des sapeurs-pompiers, congrès et vie des SSSM."),
     "emploi.html": ("Emploi SSSM : offres de médecin, infirmier, pharmacien de sapeurs-pompiers – SSSM.FR",
                     "Offres d'emploi en cours dans les SDIS pour les médecins, infirmiers, cadres de santé, pharmaciens et psychologues de sapeurs-pompiers, mises à jour chaque semaine."),
+    "agenda.html": ("Agenda SSSM : concours, congrès et formations des sapeurs-pompiers de santé – SSSM.FR",
+                    "Concours de médecin, pharmacien et infirmier de sapeurs-pompiers, congrès et formations (DSM…) : l'agenda des officiers de santé, mis à jour chaque semaine."),
+    "volontaire.html": ("Sapeur-pompier volontaire au SSSM : indemnités, absences, retraite – SSSM.FR",
+                        "Indemnité horaire, fiscalité, autorisations d'absence, convention avec l'employeur, accident en service, trimestres de retraite, NPFR : le volontaire au SSSM en pratique."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
                         "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact"}
 
 
 def jsonld(page, url, titre, desc):
@@ -137,6 +141,31 @@ def emplois_html(accueil=False):
     return "".join(html_secs), len(a)
 
 
+TYPES = {"Concours": "#9e0c24", "Congrès": "#14263b", "Formation": "#0b5d63"}
+SEC_AGENDA = [("concours", "Concours de la filière santé", "Concours"), ("congres", "Congrès et journées", "Congrès"), ("formations", "Formations", "Formation")]
+
+
+def agenda_html(accueil=False):
+    auj = date.today().isoformat()
+    a = [o for o in json.loads((ROOT / "agenda.json").read_text("utf-8")) if not (o["fin"] or o["date"]) or (o["fin"] or o["date"]) >= auj]
+    a.sort(key=lambda o: (not o.get("partenaire"), o["date"] or "9999"))
+    def carte(o):
+        p = o.get("partenaire")
+        lieu = f'<p class="lieu">{e(o["lieu"])}</p>' if o["lieu"] else ""
+        badge = '<span class="tag sp">Partenaire</span>' if p else ""
+        lien = "Programme et inscription" if p else "En savoir plus"
+        return (f'<article class="card job{" partner" if p else ""}"><div class="when"><span class="tag" style="background:{TYPES.get(o["type"], "#14263b")}">{e(o["type"])}</span>{badge}</div>'
+                f'<h3>{e(o["titre"])}</h3><p class="emp">{e(o["quand"])}</p>{lieu}<p>{e(o["details"])}</p><a class="more" href="{e(o["url"])}" rel="noopener">{lien} →</a></article>')
+    if accueil:
+        return "".join(carte(o) for o in [o for o in a if o["date"]][:3])
+    out = []
+    for sid, titre, ty in SEC_AGENDA:
+        l = [o for o in a if o["type"] == ty]
+        corps = f'<div class="grid g2 actu-list">{"".join(carte(o) for o in l)}</div>' if l else '<p class="none">Aucun rendez-vous annoncé pour l’instant.</p>'
+        out.append(f'<section class="job-sec" id="{sid}"><h2 class="section-title">{titre} <span class="nb">{len(l)}</span></h2>{corps}</section>')
+    return "".join(out)
+
+
 def main():
     for page, (titre, desc) in PAGES.items():
         f = ROOT / page
@@ -153,6 +182,9 @@ def main():
         if page in ("index.html", "actualites.html"):
             pre = actus_html(3 if page == "index.html" else None)
             s = re.sub(r"<!--pre-->.*?<!--/pre-->", lambda m: f"<!--pre-->{pre}<!--/pre-->", s, count=1, flags=re.S)
+        if page in ("index.html", "agenda.html"):
+            pre = agenda_html(page == "index.html")
+            s = re.sub(r"<!--pre-agenda-->.*?<!--/pre-agenda-->", lambda m: f"<!--pre-agenda-->{pre}<!--/pre-agenda-->", s, count=1, flags=re.S)
         if page in ("index.html", "emploi.html"):
             pre = emplois_html(page == "index.html")[0]
             s = re.sub(r"<!--pre-emploi-->.*?<!--/pre-emploi-->", lambda m: f"<!--pre-emploi-->{pre}<!--/pre-emploi-->", s, count=1, flags=re.S)

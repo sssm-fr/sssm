@@ -209,3 +209,25 @@ a.card:hover{box-shadow:0 14px 34px rgba(13,27,42,.1);transform:translateY(-2px)
 .job-sec .none{color:var(--muted);margin:0}
 a.chip{text-decoration:none;display:inline-block}
 a.chip:hover{background:#fff;color:var(--navy)}
+/* Agenda */
+.job .lieu{color:var(--muted);font-size:.92rem;margin:-4px 0 8px}
+.job.partner{border:2px solid var(--gold);box-shadow:0 6px 24px rgba(212,162,76,.18)}
+.tag.sp{background:var(--gold)!important;color:var(--navy)!important}
+/* FAQ */
+.faq-sec{scroll-margin-top:90px;margin-bottom:40px}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.faq summary{cursor:pointer;padding:18px 22px;font-weight:600;font-size:1.05rem;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--red);font-size:1.4rem;line-height:1}
+.faq details[open] summary::after{content:"–"}
+.faq .rep{padding:0 22px 18px;color:var(--muted)}
+.faq .rep p{margin:0 0 10px}
+.faq .rep ul{margin:0 0 10px;padding-left:20px}
+.faq .src{font-size:.82rem}
+.faq table{border-collapse:collapse;margin:6px 0 12px;font-size:.95rem}
+.faq td,.faq th{border:1px solid var(--line);padding:6px 12px;text-align:left}
+/* En-tête : menu plus long */
+.brand{flex-shrink:0}
+.brand small{white-space:nowrap}
+@media(min-width:961px) and (max-width:1380px){.brand small{display:none}.nav a{padding-left:10px;padding-right:10px}}
+@media(min-width:961px) and (max-width:1180px){.nav-fb span{display:none}.nav a{padding-left:8px;padding-right:8px;font-size:.92rem}}
