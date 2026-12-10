@@ -6,11 +6,13 @@ SEO de sssm.fr
   sapeur-pompier, infirmier sapeur-pompier volontaire…) ;
 - adresse de référence (canonical), aperçu de partage (Open Graph / Twitter),
   données structurées (JSON-LD) dans chaque vraie page ;
+- écrit en dur dans les pages les actualités tirées de actualites.json
+  (accueil : 3 dernières ; page Actualités : toutes), pour que Google les lise ;
 - sitemap.xml limité aux vraies pages (sans les anciennes adresses Wix qui redirigent).
 
 À relancer après chaque modification de page :
     python3 outils/seo.py
-Le bloc généré dans chaque page est entre <!--seo--> et <!--/seo-->.
+Les blocs générés sont entre <!--seo--> … <!--/seo--> et <!--pre--> … <!--/pre-->.
 """
 import html, json, re, subprocess
 from datetime import date
@@ -38,12 +40,14 @@ PAGES = {
         "Vétérinaire sapeur-pompier : interventions sur les animaux, chiens cynotechniques, grade de vétérinaire capitaine, étudiants et démarches pour s'engager."),
     "psychologue-sapeur-pompier.html": ("Devenir psychologue sapeur-pompier – SSSM.FR",
         "Psychologue sapeur-pompier : soutien psychologique des équipes, prévention des risques psychosociaux, statut d'expert psychologue et démarches."),
+    "actualites.html": ("Actualités du SSSM : textes officiels, formation, santé des sapeurs-pompiers – SSSM.FR",
+                        "Chaque semaine, l'actualité des officiers de santé sapeurs-pompiers : textes officiels, formation, santé des sapeurs-pompiers, congrès et vie des SSSM."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
                         "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "ressources.html": "Ressources", "contact.html": "Contact"}
 
 
 def jsonld(page, url, titre, desc):
@@ -80,6 +84,24 @@ def setmeta(s, attr, name, val):
     return pat.sub(lambda m: tag, s, count=1) if pat.search(s) else s.replace("</head>", tag + "\n</head>", 1)
 
 
+THEMES = {"Textes officiels": "#9e0c24", "Formation": "#14263b", "Santé des sapeurs-pompiers": "#0b5d63", "Congrès et vie des SSSM": "#8a5a12"}
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+
+
+def fdate(d):
+    p = d.split("-")
+    jour = "" if len(p) < 3 else ("1er" if int(p[2]) == 1 else str(int(p[2]))) + " "
+    return f"{jour}{MOIS[int(p[1]) - 1]} {p[0]}"
+
+
+def actus_html(limit=None):
+    a = sorted(json.loads((ROOT / "actualites.json").read_text("utf-8")), key=lambda n: n["date"], reverse=True)
+    return "".join(
+        f'<article class="card actu"><div class="when"><span class="tag" style="background:{THEMES.get(n["theme"], "#14263b")}">{e(n["theme"])}</span> {fdate(n["date"])}</div>'
+        f'<h3>{e(n["titre"])}</h3><p>{e(n["texte"])}</p><a class="more" href="{e(n["url"])}" rel="noopener">Source : {e(n["source"])} →</a></article>'
+        for n in a[:limit])
+
+
 def main():
     for page, (titre, desc) in PAGES.items():
         f = ROOT / page
@@ -93,6 +115,9 @@ def main():
         s = setmeta(s, "property", "og:type", "website")
         s = setmeta(s, "property", "og:url", url)
         s = s.replace("</head>", bloc(page, url, titre, desc) + "\n</head>", 1)
+        if page in ("index.html", "actualites.html"):
+            pre = actus_html(3 if page == "index.html" else None)
+            s = re.sub(r"<!--pre-->.*?<!--/pre-->", lambda m: f"<!--pre-->{pre}<!--/pre-->", s, count=1, flags=re.S)
         f.write_text(s, "utf-8")
         print("✓", page)
 

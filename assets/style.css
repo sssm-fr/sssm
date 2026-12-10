@@ -180,3 +180,17 @@ a.card:hover{box-shadow:0 14px 34px rgba(13,27,42,.1);transform:translateY(-2px)
 .fb-logo{width:76px;height:76px;border-radius:20px;background:#1877f2;color:#fff;display:grid;place-items:center}
 .btn-fb{background:#1877f2;color:#fff}.btn-fb:hover{background:#0f5fd0;color:#fff}
 @media (max-width:720px){.fb-band{grid-template-columns:1fr;gap:18px}}
+/* Actualités */
+.actu{display:flex;flex-direction:column}
+.actu .when{font-size:.85rem;color:var(--muted);margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.actu .tag{color:#fff;font-weight:700;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+.actu p{flex:1}
+.actu .more{margin-top:14px}
+.actu-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.actu-head .section-title{margin:0}
+.actu-head a{color:var(--red);font-weight:600}
+.actu-band{background:var(--card);border-bottom:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{font:inherit;font-size:.88rem;font-weight:600;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}
+.chip.on{background:#fff;color:var(--navy)}
+@media(max-width:900px){.actu-list.g2,.actu-list.g3{grid-template-columns:1fr}}
