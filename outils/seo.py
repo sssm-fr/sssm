@@ -27,7 +27,7 @@ OGIMG = {"emploi.html": "og-emploi.jpg", "agenda.html": "og-agenda.jpg", "actual
 img_de = lambda page: SITE + "/assets/img/" + OGIMG.get(page, "og-sssm.jpg")
 
 PAGES = {
-    "index.html": ("Officiers de santé sapeurs-pompiers (SSSM) – SSSM.FR",
+    "index.html": ("SSSM : le service de santé et de secours médical des sapeurs-pompiers – SSSM.FR",
                    "Médecins, infirmiers, pharmaciens, vétérinaires et psychologues sapeurs-pompiers : missions du service de santé et de secours médical (SSSM) et comment le rejoindre."),
     "le-sssm.html": ("Le SSSM des sapeurs-pompiers : missions, histoire, cadre juridique – SSSM.FR",
                      "Le service de santé et de secours médical (SSSM) des sapeurs-pompiers : histoire, missions, chiffres clés et cadre juridique, dont la loi du 7 avril 2026."),
@@ -49,6 +49,8 @@ PAGES = {
                     "Offres d'emploi en cours dans les SDIS pour les médecins, infirmiers, cadres de santé, pharmaciens et psychologues de sapeurs-pompiers, mises à jour chaque semaine."),
     "agenda.html": ("Agenda SSSM : concours, congrès et formations des sapeurs-pompiers de santé – SSSM.FR",
                     "Concours de médecin, pharmacien et infirmier de sapeurs-pompiers, congrès et formations (DSM…) : l'agenda des officiers de santé, mis à jour chaque semaine."),
+    "congres-national-sapeurs-pompiers-2027.html": ("Congrès national des sapeurs-pompiers 2027 à Bordeaux (13-16 octobre) – SSSM.FR",
+        "133e Congrès national des sapeurs-pompiers de France et Mondial Secours & Protection 2027 à Bordeaux du 13 au 16 octobre : dates, lieu, organisation, programme santé."),
     "volontaire.html": ("Sapeur-pompier volontaire au SSSM : indemnités, absences, retraite – SSSM.FR",
                         "Indemnité horaire, fiscalité, autorisations d'absence, convention avec l'employeur, accident en service, trimestres de retraite, NPFR : le volontaire au SSSM en pratique."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
@@ -56,7 +58,7 @@ PAGES = {
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact"}
 
 
 def jsonld(page, url, titre, desc):
@@ -79,6 +81,14 @@ def jsonld(page, url, titre, desc):
                           "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
                           "location": {"@type": "Place", "name": o["lieu"], "address": o["lieu"]}, "url": o["url"],
                           "image": img_de(page)})
+    if page == "congres-national-sapeurs-pompiers-2027.html":
+        g.append({"@type": "Event", "name": "133e Congrès national des sapeurs-pompiers de France – Mondial Secours & Protection 2027",
+                  "startDate": "2027-10-13", "endDate": "2027-10-16", "eventStatus": "https://schema.org/EventScheduled",
+                  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+                  "location": {"@type": "Place", "name": "Parc des expositions de Bordeaux",
+                               "address": {"@type": "PostalAddress", "addressLocality": "Bordeaux", "addressCountry": "FR"}},
+                  "organizer": {"@type": "Organization", "name": "Fédération nationale des sapeurs-pompiers de France", "url": "https://www.pompiers.fr"},
+                  "url": "https://mondialsp2027.pompiers.fr/", "image": img_de(page), "description": desc})
     return {"@context": "https://schema.org", "@graph": g}
 
 
@@ -141,7 +151,7 @@ def emplois_html(accueil=False):
             dates += f'<li><b>Prise de poste</b> {fdate(o["prise"])}</li>'
         lieu = " – " + e(o["lieu"]) if o["lieu"] else ""
         out.append(f'<article class="card job"><div class="when"><span class="tag" style="background:{METIERS.get(o["metier"], "#14263b")}">{e(o["metier"])}</span> {e(o["departement"])}</div>'
-                   f'<h3>{e(o["intitule"])}</h3><p class="emp">{e(o["employeur"])}{lieu}</p><p>{e(o["details"])}</p><ul class="dates">{dates}</ul>'
+                   f'<h3><a href="{offre_page(o)}">{e(o["intitule"])}</a></h3><p class="emp">{e(o["employeur"])}{lieu}</p><p>{e(o["details"])}</p><ul class="dates">{dates}</ul>'
                    f'<a class="more" href="{e(o["url"])}" rel="noopener">Voir l’annonce →</a></article>')
     if accueil:
         return "".join(out), len(a)
@@ -167,7 +177,7 @@ def agenda_html(accueil=False):
         badge = '<span class="tag sp">Partenaire</span>' if p else ""
         lien = "Programme et inscription" if p else "En savoir plus"
         return (f'<article class="card job{" partner" if p else ""}"><div class="when"><span class="tag" style="background:{TYPES.get(o["type"], "#14263b")}">{e(o["type"])}</span>{badge}</div>'
-                f'<h3>{e(o["titre"])}</h3><p class="emp">{e(o["quand"])}</p>{lieu}<p>{e(o["details"])}</p><a class="more" href="{e(o["url"])}" rel="noopener">{lien} →</a></article>')
+                f'<h3>{e(o["titre"])}</h3><p class="emp">{e(o["quand"])}</p>{lieu}<p>{e(o["details"])}</p>{f'<a class="more" href="{e(o["page"])}">Notre page dédiée →</a> ' if o.get("page") else ""}<a class="more" href="{e(o["url"])}" rel="noopener">{lien} →</a></article>')
     if accueil:
         return "".join(carte(o) for o in [o for o in a if o["date"]][:3])
     out = []
@@ -176,6 +186,82 @@ def agenda_html(accueil=False):
         corps = f'<div class="grid g2 actu-list">{"".join(carte(o) for o in l)}</div>' if l else '<p class="none">Aucun rendez-vous annoncé pour l’instant.</p>'
         out.append(f'<section class="job-sec" id="{sid}"><h2 class="section-title">{titre} <span class="nb">{len(l)}</span></h2>{corps}</section>')
     return "".join(out)
+
+
+def slug(t):
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:70].strip("-")
+
+
+def offre_page(o):
+    """Nom de la page dédiée à une offre (emploi-<intitulé>-<département>-<id>.html)"""
+    import hashlib
+    dep = re.search(r"\((\w+)\)", o["departement"])
+    return f'emploi-{slug(o["intitule"])}-{dep.group(1).lower() if dep else "fr"}-{hashlib.sha1(o["url"].encode()).hexdigest()[:6]}.html'
+
+
+def offres_actives():
+    auj = date.today().isoformat()
+    return [o for o in json.loads((ROOT / "emplois.json").read_text("utf-8")) if not o["limite"] or o["limite"] >= auj]
+
+
+def ecrire_offres():
+    """Une page par offre en cours (lisible par Google pour l'emploi), avec données JobPosting.
+    Les pages des offres expirées sont supprimées."""
+    src = (ROOT / "emploi.html").read_text("utf-8")
+    top = src[:src.index("<title>")]
+    hdr = src[src.index("</head>"):src.index("<main>") + len("<main>")].replace(' aria-current="page"', '').replace('<a href="emploi.html">', '<a href="emploi.html" aria-current="page">')
+    foot = src[src.index("</main>"):].replace('<script src="emploi.js"></script>', '')
+    faites = set()
+    for o in offres_actives():
+        p = offre_page(o); faites.add(p)
+        url = f"{SITE}/{p}"
+        titre = f'{o["intitule"]} – {o["employeur"]} ({o["departement"]}) | Emploi SSSM.FR'
+        desc = f'{o["metier"]} de sapeur-pompier : {o["intitule"]}, {o["employeur"]}' + (f', candidature avant le {fdate(o["limite"])}' if o["limite"] else '') + '.'
+        texte = f'<p>{e(o["details"])}</p><p>Poste {"d’" if o["metier"][0] in "AEIOUÉaeiou" else "de "}{e(o["metier"].lower())} au service de santé et de secours médical (SSSM) : {e(o["employeur"])}{", " + e(o["lieu"]) if o["lieu"] else ""}, {e(o["departement"])}.</p>'
+        jp = {"@context": "https://schema.org", "@type": "JobPosting", "title": o["intitule"],
+              "description": texte + "<p>Conditions complètes et candidature sur l’annonce d’origine.</p>",
+              "datePosted": o["publie"] or date.today().isoformat(),
+              "hiringOrganization": {"@type": "Organization", "name": o["employeur"]},
+              "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": o["lieu"] or o["departement"].split(" (")[0],
+                              "addressRegion": o["departement"].split(" (")[0], "addressCountry": "FR"}},
+              "directApply": False, "url": url, "occupationalCategory": o["metier"]}
+        if o["limite"]:
+            jp["validThrough"] = o["limite"] + "T23:59:00+01:00"
+        dates = (f'<li><b>Candidature avant le</b> {fdate(o["limite"])}</li>' if o["limite"] else "<li><b>Date limite</b> : voir l’annonce</li>")
+        if o["prise"]:
+            dates += f'<li><b>Prise de poste</b> {fdate(o["prise"])}</li>'
+        if o["publie"]:
+            dates += f'<li><b>Repérée le</b> {fdate(o["publie"])}</li>'
+        ld = json.dumps(jp, ensure_ascii=False).replace("</", "<\\/")
+        head = (f'<title>{e(titre)}</title>\n<meta name="description" content="{e(desc)}">\n'
+                f'<meta property="og:title" content="{e(titre)}">\n<meta property="og:description" content="{e(desc)}">\n'
+                f'<meta property="og:type" content="website">\n<meta property="og:url" content="{url}">\n'
+                f'<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">\n'
+                '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+                '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n'
+                '<link rel="stylesheet" href="assets/style.css">\n'
+                f'<link rel="canonical" href="{url}">\n<meta property="og:site_name" content="SSSM.FR">\n<meta property="og:locale" content="fr_FR">\n'
+                f'<meta property="og:image" content="{img_de("emploi.html")}">\n<meta name="twitter:card" content="summary_large_image">\n'
+                f'<script type="application/ld+json">{ld}</script>\n')
+        main_ = (f'\n<section class="page-head has-photo ph-2"><div class="wrap">\n  <div class="crumb"><a href="emploi.html">Emploi</a> › {e(o["metier"])}</div>\n'
+                 f'  <h1>{e(o["intitule"])}</h1>\n  <p>{e(o["employeur"])}{" – " + e(o["lieu"]) if o["lieu"] else ""} · {e(o["departement"])}</p>\n</div></section>\n'
+                 f'<section><div class="wrap"><article class="card job" style="margin-top:28px"><div class="when"><span class="tag" style="background:{METIERS.get(o["metier"], "#14263b")}">{e(o["metier"])}</span> {e(o["departement"])}</div>'
+                 f'{texte}<ul class="dates">{dates}</ul><a class="btn btn-primary" href="{e(o["url"])}" rel="noopener">Voir l’annonce et candidater →</a></article>'
+                 '<p class="source" style="margin-top:18px">Offre repérée par SSSM.FR sur une plateforme publique d’annonces. Vérifiez toujours les conditions et la date limite sur l’annonce d’origine.</p>'
+                 '<p style="margin-top:18px"><a class="btn" href="emploi.html">Toutes les offres du SSSM</a></p></div></section>\n')
+        (ROOT / p).write_text(top + head + hdr + main_ + foot, "utf-8")
+    # le nom de la page dédiée est aussi noté dans emplois.json, pour emploi.js
+    tout = json.loads((ROOT / "emplois.json").read_text("utf-8"))
+    for o in tout:
+        o["page"] = offre_page(o) if offre_page(o) in faites else ""
+    (ROOT / "emplois.json").write_text("[\n" + ",\n".join(json.dumps(o, ensure_ascii=False) for o in tout) + "\n]\n", "utf-8")
+    for f in ROOT.glob("emploi-*.html"):
+        if f.name not in faites:
+            f.unlink()
+    print(f"✓ {len(faites)} pages d'offres")
+    return sorted(faites)
 
 
 def main():
@@ -209,6 +295,8 @@ def main():
         f.write_text(s, "utf-8")
         print("✓", page)
 
+    offres = ecrire_offres()
+
     # la page 404 ne doit pas être indexée
     p404 = ROOT / "404.html"
     s = p404.read_text("utf-8")
@@ -222,6 +310,8 @@ def main():
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for p in PAGES:
         xml.append(f"  <url><loc>{SITE}/{'' if p == 'index.html' else p}</loc><lastmod>{lastmod(p)}</lastmod></url>")
+    for p in offres:
+        xml.append(f"  <url><loc>{SITE}/{p}</loc><lastmod>{date.today().isoformat()}</lastmod></url>")
     xml.append("</urlset>")
     (ROOT / "sitemap.xml").write_text("\n".join(xml) + "\n", "utf-8")
     print("✓ sitemap.xml (sans les anciennes adresses qui redirigent)")

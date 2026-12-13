@@ -3,7 +3,7 @@ const C={"Concours":"#9e0c24","Congrès":"#14263b","Formation":"#0b5d63"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const box=document.getElementById("agenda"),lim=+box.dataset.limit||0;
 const today=new Date().toISOString().slice(0,10);
-const card=o=>`<article class="card job${o.partenaire?" partner":""}"><div class="when"><span class="tag" style="background:${C[o.type]||"#14263b"}">${esc(o.type)}</span>${o.partenaire?'<span class="tag sp">Partenaire</span>':""}</div><h3>${esc(o.titre)}</h3><p class="emp">${esc(o.quand)}</p>${o.lieu?`<p class="lieu">${esc(o.lieu)}</p>`:""}<p>${esc(o.details)}</p><a class="more" href="${esc(o.url)}" rel="noopener">${o.partenaire?"Programme et inscription":"En savoir plus"} →</a></article>`;
+const card=o=>`<article class="card job${o.partenaire?" partner":""}"><div class="when"><span class="tag" style="background:${C[o.type]||"#14263b"}">${esc(o.type)}</span>${o.partenaire?'<span class="tag sp">Partenaire</span>':""}</div><h3>${esc(o.titre)}</h3><p class="emp">${esc(o.quand)}</p>${o.lieu?`<p class="lieu">${esc(o.lieu)}</p>`:""}<p>${esc(o.details)}</p>${o.page?`<a class="more" href="${esc(o.page)}">Notre page dédiée →</a> `:""}<a class="more" href="${esc(o.url)}" rel="noopener">${o.partenaire?"Programme et inscription":"En savoir plus"} →</a></article>`;
 const S=[["concours","Concours de la filière santé","Concours"],["congres","Congrès et journées","Congrès"],["formations","Formations","Formation"]];
 fetch("agenda.json",{cache:"no-cache"}).then(r=>r.json()).then(a=>{
  a=a.filter(o=>!(o.fin||o.date)||(o.fin||o.date)>=today);
