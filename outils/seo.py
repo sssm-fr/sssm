@@ -51,6 +51,12 @@ PAGES = {
                     "Concours de médecin, pharmacien et infirmier de sapeurs-pompiers, congrès et formations (DSM…) : l'agenda des officiers de santé, mis à jour chaque semaine."),
     "congres-national-sapeurs-pompiers-2027.html": ("Congrès national des sapeurs-pompiers 2027 à Bordeaux (13-16 octobre) – SSSM.FR",
         "133e Congrès national des sapeurs-pompiers de France et Mondial Secours & Protection 2027 à Bordeaux du 13 au 16 octobre : dates, lieu, organisation, programme santé."),
+    "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": ("Salaire d'un médecin, pharmacien ou infirmier sapeur-pompier professionnel (grilles 2026) – SSSM.FR",
+        "Grilles indiciaires 2026 des médecins, pharmaciens et infirmiers de sapeurs-pompiers professionnels : grades, échelons et traitement brut mensuel, hors primes."),
+    "concours-infirmier-sapeur-pompier-professionnel.html": ("Concours infirmier de sapeurs-pompiers professionnels 2027 : dates, conditions, épreuves – SSSM.FR",
+        "Concours d'infirmier de SPP 2027 : calendrier des inscriptions et des épreuves, conditions d'accès (concours sur titres), déroulement et textes de référence."),
+    "formation-initiale-sssm-volontaire.html": ("Formation initiale des volontaires du SSSM : médecin, infirmier, pharmacien – SSSM.FR",
+        "Comment se déroule la formation initiale d'un médecin, infirmier, pharmacien ou vétérinaire sapeur-pompier volontaire : modules, DIU SSSM, validation de l'expérience."),
     "volontaire.html": ("Sapeur-pompier volontaire au SSSM : indemnités, absences, retraite – SSSM.FR",
                         "Indemnité horaire, fiscalité, autorisations d'absence, convention avec l'employeur, accident en service, trimestres de retraite, NPFR : le volontaire au SSSM en pratique."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
@@ -58,7 +64,7 @@ PAGES = {
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact", "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": "Rémunération", "concours-infirmier-sapeur-pompier-professionnel.html": "Concours infirmier de SPP", "formation-initiale-sssm-volontaire.html": "Formation initiale"}
 
 
 def jsonld(page, url, titre, desc):
@@ -264,6 +270,81 @@ def ecrire_offres():
     return sorted(faites)
 
 
+def dep_page(d):
+    return f'sssm-sdis-{d["code"]}-{slug(d["nom"])}.html'
+
+
+def ecrire_departements():
+    """Une page par département (sdis.json) : SDIS, offres en cours, liens utiles ; plus une page d'index."""
+    deps = json.loads((ROOT / "sdis.json").read_text("utf-8"))
+    src = (ROOT / "emploi.html").read_text("utf-8")
+    top = src[:src.index("<title>")]
+    hdr = src[src.index("</head>"):src.index("<main>") + len("<main>")].replace(' aria-current="page"', '')
+    foot = src[src.index("</main>"):].replace('<script src="emploi.js"></script>', '')
+    offres = offres_actives()
+    pages = []
+    def head(titre, desc, url, ld):
+        return (f'<title>{e(titre)}</title>\n<meta name="description" content="{e(desc)}">\n'
+                f'<meta property="og:title" content="{e(titre)}">\n<meta property="og:description" content="{e(desc)}">\n'
+                f'<meta property="og:type" content="website">\n<meta property="og:url" content="{url}">\n'
+                '<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">\n'
+                '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+                '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n'
+                '<link rel="stylesheet" href="assets/style.css">\n'
+                f'<link rel="canonical" href="{url}">\n<meta property="og:site_name" content="SSSM.FR">\n<meta property="og:locale" content="fr_FR">\n'
+                f'<meta property="og:image" content="{img_de("index.html")}">\n<meta name="twitter:card" content="summary_large_image">\n'
+                f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")}</script>\n')
+    for d in deps:
+        p = dep_page(d); pages.append(p); url = f"{SITE}/{p}"
+        sdis = d.get("sigle") or "SDIS"
+        nom_sdis = f'{sdis} {d["de"]}'
+        mes = [o for o in offres if o["departement"].endswith(f'({d["code"]})')]
+        titre = f'SSSM du {nom_sdis} ({d["code"]}) : recrutement santé, offres, volontariat – SSSM.FR'
+        desc = f'Médecin, infirmier, pharmacien sapeur-pompier en {d["nom"]} ({d["code"]}) : offres d’emploi en cours au service de santé et de secours médical du {nom_sdis}, volontariat et concours.'
+        ld = {"@context": "https://schema.org", "@type": "WebPage", "name": titre, "url": url, "inLanguage": "fr",
+              "breadcrumb": {"@type": "BreadcrumbList", "itemListElement": [
+                  {"@type": "ListItem", "position": 1, "name": "Accueil", "item": SITE + "/"},
+                  {"@type": "ListItem", "position": 2, "name": "Le SSSM par département", "item": SITE + "/sssm-par-departement.html"},
+                  {"@type": "ListItem", "position": 3, "name": d["nom"], "item": url}]}}
+        cartes = "".join(
+            f'<article class="card job"><div class="when"><span class="tag" style="background:{METIERS.get(o["metier"], "#14263b")}">{e(o["metier"])}</span></div>'
+            f'<h3><a href="{offre_page(o)}">{e(o["intitule"])}</a></h3><p class="emp">{e(o["employeur"])}{" – " + e(o["lieu"]) if o["lieu"] else ""}</p>'
+            f'<ul class="dates">{"<li><b>Candidature avant le</b> " + fdate(o["limite"]) + "</li>" if o["limite"] else "<li><b>Date limite</b> : voir l’annonce</li>"}</ul>'
+            f'<a class="more" href="{offre_page(o)}">Détails de l’offre →</a></article>' for o in mes)
+        bloc_offres = (f'<div class="grid g2 actu-list">{cartes}</div>' if mes else
+                       f'<p class="none">Aucune offre en cours repérée cette semaine pour le {e(nom_sdis)}. La liste est mise à jour chaque dimanche.</p>')
+        site = (f'<p><a class="btn btn-primary" href="{e(d["site"])}" rel="noopener">Site officiel du {e(nom_sdis)} →</a></p>' if d["site"] else
+                f'<p>Pour vous engager ou postuler, adressez-vous directement au {e(nom_sdis)}.</p>')
+        main_ = (f'\n<section class="page-head has-photo ph-2"><div class="wrap">\n  <div class="crumb"><a href="sssm-par-departement.html">Le SSSM par département</a> › {e(d["nom"])}</div>\n'
+                 f'  <h1>Le SSSM du {e(nom_sdis)} ({d["code"]})</h1>\n'
+                 f'  <p>Médecins, infirmiers, pharmaciens, vétérinaires et psychologues sapeurs-pompiers en {e(d["nom"])} : les postes ouverts au service de santé et de secours médical, et comment rejoindre le SSSM comme volontaire.</p>\n</div></section>\n'
+                 f'<section><div class="wrap"><h2 class="section-title">Offres en cours <span class="nb">{len(mes)}</span></h2>{bloc_offres}\n'
+                 f'<h2 class="section-title" style="margin-top:34px">S’engager comme volontaire</h2><p>Les médecins, pharmaciens, infirmiers, vétérinaires et psychologues peuvent s’engager au SSSM comme sapeurs-pompiers volontaires, pour cinq ans renouvelables, après une visite d’aptitude. Les étudiants peuvent aussi s’engager avant leur diplôme.</p>{site}'
+                 '<div class="links" style="margin-top:18px"><a class="link" href="integrer.html"><div><b>Intégrer le SSSM</b><span>La démarche pas à pas</span></div></a>'
+                 '<a class="link" href="formation-initiale-sssm-volontaire.html"><div><b>Formation initiale</b><span>Le parcours des volontaires du SSSM</span></div></a>'
+                 '<a class="link" href="volontaire.html"><div><b>Le volontaire en pratique</b><span>Indemnités, employeur, retraite</span></div></a>'
+                 '<a class="link" href="agenda.html#concours"><div><b>Concours</b><span>Médecin, pharmacien, infirmier de SPP</span></div></a></div>'
+                 '<p class="source" style="margin-top:18px">SSSM.FR est un site d’information indépendant, sans lien officiel avec les SDIS. Vérifiez toujours les informations auprès du SDIS concerné.</p></div></section>\n')
+        (ROOT / p).write_text(top + head(titre, desc, url, ld) + hdr + main_ + foot, "utf-8")
+    # index
+    url = f"{SITE}/sssm-par-departement.html"
+    titre = "Le SSSM par département : recrutement des sapeurs-pompiers de santé – SSSM.FR"
+    desc = "Les services de santé et de secours médical (SSSM) des SDIS par département : offres d’emploi en cours, volontariat, sites officiels."
+    liste = "".join(f'<a class="link" href="{dep_page(d)}"><div><b>{e(d["nom"])} ({d["code"]})</b><span>SSSM du {e((d.get("sigle") or "SDIS") + " " + d["de"])}</span></div></a>' for d in deps)
+    main_ = ('\n<section class="page-head has-photo ph-2"><div class="wrap">\n  <div class="crumb">Mise à jour chaque semaine</div>\n  <h1>Le SSSM par département</h1>\n'
+             '  <p>Chaque SDIS a son service de santé et de secours médical. Retrouvez, département par département, les postes ouverts et les liens utiles pour vous engager. La liste s’enrichit chaque semaine.</p>\n</div></section>\n'
+             f'<section><div class="wrap"><div class="links">{liste}</div>'
+             '<p class="source" style="margin-top:18px">Votre département n’apparaît pas encore ? Écrivez à <a href="mailto:contact@sssm.fr">contact@sssm.fr</a>.</p></div></section>\n')
+    (ROOT / "sssm-par-departement.html").write_text(top + head(titre, desc, url, {"@context": "https://schema.org", "@type": "CollectionPage", "name": titre, "url": url, "inLanguage": "fr"}) + hdr + main_ + foot, "utf-8")
+    pages.append("sssm-par-departement.html")
+    vus = set(pages)
+    for f in ROOT.glob("sssm-sdis-*.html"):
+        if f.name not in vus:
+            f.unlink()
+    print(f"✓ {len(pages) - 1} pages départementales + index")
+    return pages
+
+
 def main():
     for page, (titre, desc) in PAGES.items():
         f = ROOT / page
@@ -295,7 +376,7 @@ def main():
         f.write_text(s, "utf-8")
         print("✓", page)
 
-    offres = ecrire_offres()
+    offres = ecrire_offres() + ecrire_departements()
 
     # la page 404 ne doit pas être indexée
     p404 = ROOT / "404.html"
