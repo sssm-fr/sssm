@@ -23,7 +23,7 @@ SITE = "https://sssm.fr"
 IMG = SITE + "/assets/img/og-sssm.jpg"
 e = lambda s: html.escape(str(s), quote=True)
 # image d'aperçu propre à certaines pages (partage Facebook, LinkedIn…)
-OGIMG = {"emploi.html": "og-emploi.jpg", "agenda.html": "og-agenda.jpg", "actualites.html": "og-actualites.jpg", "volontaire.html": "og-volontaire.jpg"}
+OGIMG = {"emploi.html": "og-emploi.jpg", "agenda.html": "og-agenda.jpg", "actualites.html": "og-actualites.jpg", "volontaire.html": "og-volontaire.jpg", "calculateur.html": "og-volontaire.jpg"}
 img_de = lambda page: SITE + "/assets/img/" + OGIMG.get(page, "og-sssm.jpg")
 
 PAGES = {
@@ -59,12 +59,14 @@ PAGES = {
         "Comment se déroule la formation initiale d'un médecin, infirmier, pharmacien ou vétérinaire sapeur-pompier volontaire : modules, DIU SSSM, validation de l'expérience."),
     "volontaire.html": ("Sapeur-pompier volontaire au SSSM : indemnités, absences, retraite – SSSM.FR",
                         "Indemnité horaire, fiscalité, autorisations d'absence, convention avec l'employeur, accident en service, trimestres de retraite, NPFR : le volontaire au SSSM en pratique."),
+    "calculateur.html": ("Calculateur sapeur-pompier volontaire : indemnités et trimestres de retraite – SSSM.FR",
+        "Estimez l'indemnité d'un médecin, infirmier ou pharmacien sapeur-pompier volontaire, ses trimestres de retraite et son accès à la NPFR (barèmes de novembre 2026)."),
     "ressources.html": ("Vacances de postes, congrès et formations SSSM – SSSM.FR",
                         "Vacances de postes, congrès, formations, statistiques et publications pour les médecins, infirmiers et pharmaciens sapeurs-pompiers du SSSM."),
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact", "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": "Rémunération", "concours-infirmier-sapeur-pompier-professionnel.html": "Concours infirmier de SPP", "formation-initiale-sssm-volontaire.html": "Formation initiale"}
+NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "calculateur.html": "Calculateur", "ressources.html": "Ressources", "contact.html": "Contact", "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": "Rémunération", "concours-infirmier-sapeur-pompier-professionnel.html": "Concours infirmier de SPP", "formation-initiale-sssm-volontaire.html": "Formation initiale"}
 
 
 def jsonld(page, url, titre, desc):
