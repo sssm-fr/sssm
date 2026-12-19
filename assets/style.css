@@ -154,6 +154,30 @@ a.card:hover{box-shadow:0 14px 34px rgba(13,27,42,.1);transform:translateY(-2px)
 .hero.has-photo{background:
   linear-gradient(100deg,rgba(13,27,42,.97) 0%,rgba(13,27,42,.88) 42%,rgba(13,27,42,.35) 100%),
   url(img/photo-2.jpg) center 30%/cover no-repeat,var(--navy)}
+/* Accueil : image panoramique de l'équipe (personnages à droite, texte sur le ciel à gauche) */
+.hero.has-photo{background:
+  linear-gradient(90deg,rgba(13,27,42,.96) 0%,rgba(13,27,42,.82) 34%,rgba(13,27,42,.25) 58%,rgba(13,27,42,0) 72%),
+  url(img/accueil-equipe.webp) right 78%/cover no-repeat,var(--navy)}
+.hero.has-photo .wrap>*{max-width:560px}
+.hero.has-photo .btns{max-width:none}
+@media (min-width:1101px) and (max-width:1500px){.hero.has-photo .wrap>*{max-width:500px}.hero.has-photo .btns{max-width:none}}
+.hero .signature{margin:-6px 0 22px;font-size:.95rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff}
+/* Tablette : texte sur fond marine, équipe et véhicule dessous (46,4 % de la largeur) */
+@media (max-width:1100px){
+  .hero.has-photo .wrap>*{max-width:640px}
+  .hero.has-photo{background:
+    linear-gradient(180deg,var(--navy) calc(100% - 46.4vw - 56px),rgba(13,27,42,0) calc(100% - 46.4vw - 56px + 60px)),
+    url(img/accueil-equipe-tablette.webp) center bottom 56px/100% auto no-repeat,var(--navy)}
+  .hero.has-photo .wrap{padding-bottom:calc(46.4vw + 56px + 24px)}
+}
+/* Smartphone : recadrage sur les cinq personnages (67 % de la largeur) */
+@media (max-width:720px){
+  .hero.has-photo{background:
+    linear-gradient(180deg,var(--navy) calc(100% - 67vw - 56px),rgba(13,27,42,0) calc(100% - 67vw - 56px + 50px)),
+    url(img/accueil-equipe-mobile.webp) center bottom 56px/100% auto no-repeat,var(--navy)}
+  .hero.has-photo .wrap{padding-bottom:calc(67vw + 56px + 16px)}
+}
+
 .page-head.has-photo{background:linear-gradient(100deg,rgba(13,27,42,.96) 30%,rgba(13,27,42,.55)),var(--ph) center/cover no-repeat,var(--navy)}
 .feature{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
 .feature figure{margin:0;position:relative}
