@@ -31,6 +31,8 @@ PAGES = {
                    "Médecins, infirmiers, pharmaciens, vétérinaires et psychologues sapeurs-pompiers : missions du service de santé et de secours médical (SSSM) et comment le rejoindre."),
     "le-sssm.html": ("Le SSSM des sapeurs-pompiers : missions, histoire, cadre juridique – SSSM.FR",
                      "Le service de santé et de secours médical (SSSM) des sapeurs-pompiers : histoire, missions, chiffres clés et cadre juridique, dont la loi du 7 avril 2026."),
+    "sous-direction-sante.html": ("Du SSSM à la sous-direction santé des SDIS : loi Matras et décret de 2025 – SSSM.FR",
+        "La sous-direction santé (SDS) des SDIS, créée par la loi Matras de 2021 et le décret du 11 juin 2025 : missions, place du SSSM, médecin-chef sous-directeur."),
     "integrer.html": ("Devenir médecin, infirmier ou pharmacien sapeur-pompier – SSSM.FR",
                       "Devenir médecin, infirmier, pharmacien, vétérinaire ou psychologue sapeur-pompier, volontaire ou professionnel : rôles, conditions et démarches étape par étape."),
     "medecin-sapeur-pompier.html": ("Devenir médecin sapeur-pompier volontaire ou professionnel – SSSM.FR",
@@ -64,7 +66,7 @@ PAGES = {
     "contact.html": ("Contact et mentions légales – SSSM.FR",
                      "Contacter SSSM.FR, site d'information indépendant des officiers de santé sapeurs-pompiers : une question, une information à partager ou un congrès à signaler."),
 }
-NOMS = {"le-sssm.html": "Le SSSM", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact", "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": "Rémunération", "concours-infirmier-sapeur-pompier-professionnel.html": "Concours infirmier de SPP", "formation-initiale-sssm-volontaire.html": "Formation initiale"}
+NOMS = {"le-sssm.html": "Le SSSM", "sous-direction-sante.html": "La sous-direction santé", "medecin-sapeur-pompier.html": "Médecin sapeur-pompier", "infirmier-sapeur-pompier.html": "Infirmier sapeur-pompier", "pharmacien-sapeur-pompier.html": "Pharmacien sapeur-pompier", "veterinaire-sapeur-pompier.html": "Vétérinaire sapeur-pompier", "psychologue-sapeur-pompier.html": "Psychologue sapeur-pompier", "integrer.html": "Intégrer le SSSM", "actualites.html": "Actualités", "emploi.html": "Emploi", "agenda.html": "Agenda", "congres-national-sapeurs-pompiers-2027.html": "Congrès national 2027", "volontaire.html": "Le volontaire en pratique", "ressources.html": "Ressources", "contact.html": "Contact", "salaire-medecin-infirmier-sapeur-pompier-professionnel.html": "Rémunération", "concours-infirmier-sapeur-pompier-professionnel.html": "Concours infirmier de SPP", "formation-initiale-sssm-volontaire.html": "Formation initiale"}
 
 
 def jsonld(page, url, titre, desc):
