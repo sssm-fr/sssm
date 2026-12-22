@@ -199,7 +199,7 @@ def page(fichier, d):
     <h4 style="margin-top:20px">Les autres métiers</h4>
     {autres}
     <h4 style="margin-top:20px">Aller plus loin</h4>
-    <a href="integrer.html">Intégrer le SSSM →</a><a href="le-sssm.html">Le SSSM →</a>
+    <a href="integrer.html">Intégrer le SSSM →</a><a href="le-sssm.html">Le SSSM →</a><a href="loi-7-avril-2026-sssm.html">La loi du 7 avril 2026 →</a>
   </aside>
 </div></section>
 
