@@ -51,7 +51,7 @@ M = {
     </ul>
 
     <h2 id="professionnel">Médecin sapeur-pompier professionnel</h2>
-    <p>Des concours sur titres nationaux sont organisés par le ministère de l’Intérieur (DGSCGC) : examen du dossier, puis entretien avec un jury. Les lauréats sont inscrits sur une liste d’aptitude et postulent ensuite sur les postes vacants des SDIS. Les conditions et le calendrier évoluent : vérifiez-les sur le site du ministère avant de candidater.</p>
+    <p>Le concours sur titres est organisé par un centre de gestion de la fonction publique territoriale (le CDG 63 pour la session 2027). Il comporte un entretien avec un jury. Les lauréats sont inscrits sur une liste d’aptitude et postulent ensuite sur les postes vacants des SDIS. <a href="concours-medecin-pharmacien-sapeur-pompier-professionnel.html">Dates, conditions et épreuve du concours 2027 →</a></p>
 """,
   faq=[("Peut-on être médecin sapeur-pompier volontaire en étant interne ?", "Oui. Un étudiant admis en troisième cycle peut être nommé médecin lieutenant ; il peut exercer seul certaines missions dès qu’il est autorisé à effectuer des remplacements. Il devient médecin capitaine dès qu’il peut exercer la médecine."),
        ("Faut-il être urgentiste ?", "Non. Le SSSM accueille des médecins de toutes spécialités, généralistes comme spécialistes : l’aptitude et la prévention occupent une grande place, et une formation adaptée prépare aux missions de secours."),
@@ -81,7 +81,7 @@ M = {
     </ul>
 
     <h2 id="professionnel">Infirmier sapeur-pompier professionnel</h2>
-    <p>Comme pour les médecins et les pharmaciens, le ministère de l’Intérieur organise des concours sur titres nationaux pour les infirmiers de sapeurs-pompiers professionnels, tous officiers. Les lauréats postulent ensuite sur les postes ouverts par les SDIS.</p>
+    <p>Le concours sur titres d’infirmier de sapeurs-pompiers professionnels est organisé par un centre de gestion de la fonction publique territoriale (le CDG 06 pour la session 2027). <a href="concours-infirmier-sapeur-pompier-professionnel.html">Dates et conditions du concours 2027 →</a> Les lauréats postulent ensuite sur les postes ouverts par les SDIS.</p>
 """,
   faq=[("Faut-il de l’expérience en urgence ?", "Elle est appréciée mais pas toujours exigée : la formation initiale et un temps d’encadrement par des infirmiers et médecins expérimentés préparent aux interventions. Les attentes varient selon les SDIS."),
        ("Un étudiant infirmier peut-il s’engager ?", "Oui, dès son admission en troisième année, comme infirmier aspirant, avec un tutorat par un infirmier de sapeurs-pompiers."),
@@ -109,7 +109,7 @@ M = {
     </ul>
 
     <h2 id="professionnel">Pharmacien sapeur-pompier professionnel</h2>
-    <p>Le ministère de l’Intérieur organise des concours sur titres nationaux pour les pharmaciens de sapeurs-pompiers professionnels. Les SDIS publient ensuite leurs postes vacants, notamment pour diriger leur pharmacie à usage intérieur.</p>
+    <p>Le concours sur titres, commun aux médecins et aux pharmaciens, est organisé par un centre de gestion de la fonction publique territoriale (le CDG 63 pour la session 2027). <a href="concours-medecin-pharmacien-sapeur-pompier-professionnel.html">Dates, conditions et épreuve du concours 2027 →</a> Les SDIS publient ensuite leurs postes vacants, notamment pour diriger leur pharmacie à usage intérieur.</p>
 """,
   faq=[("Un pharmacien d’officine peut-il être sapeur-pompier volontaire ?", "Oui. Le volontariat est compatible avec tous les modes d’exercice, officine, hôpital, industrie ou biologie."),
        ("Les étudiants en pharmacie peuvent-ils s’engager ?", "Oui, dès le deuxième cycle comme pharmacien aspirant, puis en troisième cycle comme pharmacien lieutenant, avec un tutorat par un pharmacien de sapeurs-pompiers.")]),
