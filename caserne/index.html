@@ -3,23 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>La Caserne, maquette</title>
-<meta name="claude:search" content="Maquette cliquable de La Caserne, un salon de discussion en temps réel pour les personnels de santé des sapeurs-pompiers. Espace privé : demande d'accès avec trois méthodes de vérification, salons de discussion réservés aux membres vérifiés, tableau de bord administrateur avec validation des demandes. Modes clair et sombre, données fictives.">
+<title>La Caserne, la communauté des personnels de santé sapeurs-pompiers</title>
+<meta name="description" content="La communauté privée et indépendante des personnels de santé des sapeurs-pompiers, animée par SSSM.FR.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src https://wrhnhvuqykofopwpjhk.supabase.co wss://wrhnhvuqykofopwpjhk.supabase.co; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="logo.webp">
 <link rel="stylesheet" href="caserne.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="vf" viewBox="0 0 20 20"><path fill="var(--verif)" d="M10 .8 17.6 3.6v5.6c0 4.8-3 8.3-7.6 10-4.6-1.7-7.6-5.2-7.6-10V3.6z"/><path fill="none" stroke="var(--verif-t)" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round" d="m6.200 9.900 2.700 2.700 5-5.300"/></symbol></svg>
-<header class="demo">
-  <span class="demo-note">Maquette, données fictives</span>
-  <select id="vu" aria-label="Voir la maquette en tant que"><option value="visiteur">Vu par : visiteur</option><option value="attente">Vu par : en attente</option><option value="verifie">Vu par : membre</option><option value="moderateur">Vu par : modérateur</option><option value="admin">Vu par : admin</option><option value="suspendu">Vu par : suspendu</option><option value="banni">Vu par : banni</option></select>
-  <nav aria-label="Écrans de la maquette">
-    <a href="#accueil">Accueil</a><a href="#salons">Salons</a><a href="#admin">Admin</a>
-  </nav>
-  <button id="theme" type="button" aria-label="Changer de mode"></button>
-</header>
-
+<svg class="cache" aria-hidden="true"><symbol id="vf" viewBox="0 0 20 20"><path fill="var(--verif)" d="M10 .8 17.6 3.6v5.6c0 4.8-3 8.3-7.6 10-4.6-1.7-7.6-5.2-7.6-10V3.6z"/><path fill="none" stroke="var(--verif-t)" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round" d="m6.200 9.900 2.700 2.700 5-5.300"/></symbol></svg>
 <!-- 1. Accueil et connexion -->
 <main id="e-accueil" class="ecran accueil" hidden>
   <section class="scene" aria-label="Les salons en ce moment">
@@ -32,7 +25,7 @@
       <p class="prive">L’appartenance professionnelle de chaque membre est vérifiée.</p>
     </div>
     <div class="batiment">
-      <div class="toit"><b id="nb-total"></b></div>
+      <div class="toit"><b id="nb-total">La Caserne</b></div>
       <div class="portes" id="portes"></div>
     </div>
     <div class="sol"></div>
@@ -84,15 +77,17 @@
 <!-- 3. Administration -->
 <main id="e-admin" class="ecran admin" hidden>
   <aside class="col-admin">
-    <a class="marque" href="#salons"><img src="logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Administration</small></span></a>
+    <a class="marque" href="#salons" title="Revenir aux salons"><img src="logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Administration</small></span></a>
     <nav id="menu-admin" aria-label="Rubriques"></nav>
   </aside>
   <section class="page-admin" id="page-admin"></section>
 </main>
 
 <dialog id="dlg"></dialog>
+<button id="theme" class="theme-flottant" type="button"></button>
 <div id="toast" role="status"></div>
-<script src="donnees-fictives.js"></script>
-<script src="caserne.js"></script>
+<script src="configuration.js"></script>
+<script src="vendor/supabase-2.121.0.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

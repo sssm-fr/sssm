@@ -1,9 +1,11 @@
-# La Caserne (maquette)
+# La Caserne
 
-Maquette cliquable, sans réseau ni base de données. **Tout est fictif** (`donnees-fictives.js`).
+- `index.html`, `app.js`, `configuration.js` : application reliée à Supabase. Aucun droit n'est décidé par la page.
+- `maquette/` : maquette cliquable, sans réseau. **Tout y est fictif.** À ne pas publier.
+- `supabase/tests/banc/` (à la racine du dépôt) : essai complet de la page contre le vrai schéma.
 Adresse prévue : `sssm.fr/caserne/`. Branche `feature/la-caserne`, ne pas fusionner sans l'accord du Dr Beikbaghban.
 
-Ouvrir `index.html`, ou lancer `python3 -m http.server` à la racine puis `/caserne/`.
+Pour la maquette, ouvrir `maquette/index.html`, ou lancer `python3 -m http.server` à la racine puis `/caserne/`.
 Écrans : `#accueil`, `#salons`, `#admin`.
 
 ## Décisions validées le 28 décembre 2026

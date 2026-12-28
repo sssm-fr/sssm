@@ -1,4 +1,6 @@
 [functions.code-institutionnel]
 verify_jwt = false # le jeton est vérifié dans la fonction
+[functions.envoyer-courriels]
+verify_jwt = false # protégée par le secret CASERNE_TACHES
 [functions.effacer-justificatifs]
 verify_jwt = false # protégée par le secret CASERNE_TACHES

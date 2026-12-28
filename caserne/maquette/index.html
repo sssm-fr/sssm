@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>La Caserne, maquette</title>
+<meta name="claude:search" content="Maquette cliquable de La Caserne, un salon de discussion en temps réel pour les personnels de santé des sapeurs-pompiers. Espace privé : demande d'accès avec trois méthodes de vérification, salons de discussion réservés aux membres vérifiés, tableau de bord administrateur avec validation des demandes. Modes clair et sombre, données fictives.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../logo.webp">
+<link rel="stylesheet" href="../caserne.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="vf" viewBox="0 0 20 20"><path fill="var(--verif)" d="M10 .8 17.6 3.6v5.6c0 4.8-3 8.3-7.6 10-4.6-1.7-7.6-5.2-7.6-10V3.6z"/><path fill="none" stroke="var(--verif-t)" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round" d="m6.200 9.900 2.700 2.700 5-5.300"/></symbol></svg>
+<header class="demo">
+  <span class="demo-note">Maquette, données fictives</span>
+  <select id="vu" aria-label="Voir la maquette en tant que"><option value="visiteur">Vu par : visiteur</option><option value="attente">Vu par : en attente</option><option value="verifie">Vu par : membre</option><option value="moderateur">Vu par : modérateur</option><option value="admin">Vu par : admin</option><option value="suspendu">Vu par : suspendu</option><option value="banni">Vu par : banni</option></select>
+  <nav aria-label="Écrans de la maquette">
+    <a href="#accueil">Accueil</a><a href="#salons">Salons</a><a href="#admin">Admin</a>
+  </nav>
+  <button id="theme" type="button" aria-label="Changer de mode"></button>
+</header>
+
+<!-- 1. Accueil et connexion -->
+<main id="e-accueil" class="ecran accueil" hidden>
+  <section class="scene" aria-label="Les salons en ce moment">
+    <div class="scene-txt">
+      <a class="marque" href="https://sssm.fr/"><img src="../logo.webp" alt="" width="52" height="52"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg><span>Retour à SSSM.FR</span></a>
+      <h1>La Caserne</h1>
+      <p class="sous">La communauté privée des personnels de santé des <span class="insec">sapeurs-pompiers.</span></p>
+      <div class="cta-tel"><button type="button" class="btn" data-ouvre="connexion">Se connecter</button><button type="button" class="btn2" data-ouvre="invitation">Demander l’accès</button></div>
+      <p>De garde, d’astreinte ou simplement envie d’échanger ? Rejoignez vos collègues.</p>
+      <p class="prive">L’appartenance professionnelle de chaque membre est vérifiée.</p>
+    </div>
+    <div class="batiment">
+      <div class="toit"><b id="nb-total"></b></div>
+      <div class="portes" id="portes"></div>
+    </div>
+    <div class="sol"></div>
+  </section>
+  <section class="acces" aria-label="Accès">
+    <button type="button" class="lien ferme-tel" data-ouvre=""><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Revenir à l’accueil</button>
+    <div class="onglets" role="tablist">
+      <button role="tab" type="button" data-acces="connexion">Se connecter</button>
+      <button role="tab" type="button" data-acces="invitation">Demander l’accès</button>
+    </div>
+    <div id="acces"></div>
+    <p class="indep">La Caserne est une communauté indépendante, animée par SSSM.FR. Ce n’est pas un service des SDIS ni du ministère de l’Intérieur.</p>
+  </section>
+</main>
+
+<!-- 2. Salons -->
+<main id="e-salons" class="ecran salons" data-vue="chat" hidden>
+  <aside class="col-salons" aria-label="Salons">
+    <a class="marque" href="#accueil"><img src="../logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Communauté indépendante</small></span></a>
+    <div class="liste" id="liste-salons"></div>
+    <div class="moi" id="moi"></div>
+  </aside>
+  <section class="col-chat" aria-label="Conversation">
+    <header class="tete" id="tete"></header>
+    <div class="fil" id="fil" role="log" aria-live="polite" tabindex="0"></div>
+    <button class="nouveaux" id="nouveaux" type="button" hidden>Nouveaux messages</button>
+    <div class="saisie-info" id="saisie-info" aria-live="off"></div>
+    <form class="composer" id="composer">
+      <div class="cite" id="cite" hidden></div>
+      <div class="smileys" id="smileys" hidden></div>
+      <div class="ligne">
+        <button type="button" class="rond" id="b-smiley" aria-label="Ajouter un smiley" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2.4 5.2 2.4 7 0M9 9.6v.1M15 9.6v.1"/></svg></button>
+        <textarea id="texte" rows="1" maxlength="1000" aria-label="Votre message" enterkeyhint="send"></textarea>
+        <button class="rond envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </form>
+  </section>
+  <aside class="col-gens" id="gens" aria-label="Personnes connectées"></aside>
+  <nav class="barre" aria-label="Navigation">
+    <button type="button" data-vue="salons">Salons</button>
+    <button type="button" data-vue="chat">Conversation</button>
+    <button type="button" data-vue="gens">Présents <b id="nb-ici"></b></button>
+  </nav>
+</main>
+
+<!-- Accès fermé : en attente, suspendu, banni ou non connecté -->
+<main id="e-verrou" class="ecran verrou" hidden></main>
+
+<!-- 3. Administration -->
+<main id="e-admin" class="ecran admin" hidden>
+  <aside class="col-admin">
+    <a class="marque" href="#salons"><img src="../logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Administration</small></span></a>
+    <nav id="menu-admin" aria-label="Rubriques"></nav>
+  </aside>
+  <section class="page-admin" id="page-admin"></section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="donnees-fictives.js"></script>
+<script src="maquette.js"></script>
+</body>
+</html>

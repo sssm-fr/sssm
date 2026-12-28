@@ -6,7 +6,7 @@ Les intitulés du tableau de bord peuvent légèrement différer.
 **À ne jamais transmettre, ni à moi, ni à personne, ni dans GitHub :** mot de passe de la base, clé « secret » ou « service_role »,
 clé API Brevo, valeurs `CASERNE_HMAC` et `CASERNE_TACHES`. Gardez-les dans un gestionnaire de mots de passe.
 
-## 1. Créer le projet
+## 1. Créer le projet (fait : Paris, offre gratuite)
 1. Sur supabase.com, créez un compte avec contact@sssm.fr et activez la double authentification du compte.
 2. Nouveau projet : nom `la-caserne`, offre **Free**, région **West EU (Paris)**, mot de passe de base généré.
 3. Décochez « Automatically expose new tables » si la case est proposée.
@@ -33,9 +33,12 @@ Realtime > Settings : **désactivez « Allow public access »**. Étape indispen
 2. Ajoutez le domaine sssm.fr, puis copiez chez IONOS les enregistrements DNS fournis. Ne supprimez pas ceux de votre messagerie.
 3. Désactivez le suivi des ouvertures et des clics pour les e-mails transactionnels.
 4. Supabase > Authentication > SMTP : serveur `smtp-relay.brevo.com`, port 587, identifiant et clé SMTP Brevo, expéditeur contact@sssm.fr.
+5. Supabase > Authentication > Email Templates : la page demande un **code**, pas un lien (les messageries professionnelles ouvrent parfois les liens
+   à la place du destinataire). Dans « Confirm signup » et « Reset password », remplacez tout le contenu par :
+   `<p>Votre code La Caserne : <strong>{{ .Token }}</strong></p><p>Si vous n'avez rien demandé, ignorez ce message.</p>`
 
 ## 6. Fonctions serveur
-Edge Functions : créez `code-institutionnel` et `effacer-justificatifs` avec le contenu de `functions/`, vérification JWT de la passerelle désactivée
+Edge Functions : créez `code-institutionnel`, `envoyer-courriels` et `effacer-justificatifs` avec le contenu de `functions/`, vérification JWT de la passerelle désactivée
 (chaque fonction contrôle elle-même l'accès). Secrets à créer :
 
 | Nom | Valeur |
@@ -46,15 +49,16 @@ Edge Functions : créez `code-institutionnel` et `effacer-justificatifs` avec le
 | `CASERNE_TACHES` | 40 autres caractères aléatoires |
 
 ## 7. Tâches automatiques
-Activez les extensions `pg_cron` et `pg_net`, puis exécutez `planification.sql` après y avoir mis vos deux valeurs.
+Activez les extensions `pg_cron` et `pg_net`, puis exécutez `planification.sql` après y avoir mis la valeur de `CASERNE_TACHES`.
 
-## 8. Premier administrateur (quand la page sera reliée)
+## 8. Premier administrateur (après essai de la page)
 1. SQL Editor : `select prive.premiere_invitation();` donne un code valable deux jours.
 2. Inscrivez-vous avec ce code et confirmez votre e-mail.
 3. SQL Editor : `select prive.nommer_premier_admin('VotrePseudo');`
 4. Connectez-vous et activez la double authentification. Les commandes d'administration restent bloquées tant que ce n'est pas fait.
 
-À ce stade La Caserne est **fermée** : `ouvert` et `inscriptions_ouvertes` valent `false`. `ouvert` sert aussi d'arrêt d'urgence.
+À ce stade La Caserne est **fermée** : `ouvert` et `inscriptions_ouvertes` valent `false`. `ouvert` sert aussi d'arrêt d'urgence :
+il coupe les conversations pour tous, équipe comprise, et laisse l'administration accessible.
 
 ## 9. Sauvegardes
 Aucune sauvegarde automatique avec l'offre gratuite. Une fois par semaine, depuis votre ordinateur, jamais vers GitHub :
@@ -70,5 +74,6 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Clavier et navigation testés sur un vrai iPhone et un vrai Android
 - [ ] Restauration d'une sauvegarde réussie
 - [ ] Responsable de traitement nommé ; charte, confidentialité et conservation légale validées ; mentions légales de sssm.fr corrigées
-- [ ] Deux personnes habilitées et au moins un autre modérateur, avec double authentification
+- [ ] Politique de confidentialité : mesure d'audience décrite (une ligne par membre et par jour, 61 jours, puis totaux seulement)
+- [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban
