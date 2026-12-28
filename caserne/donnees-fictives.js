@@ -4,14 +4,15 @@ const STATUTS = { dispo: "Disponible", garde: "De garde", occupe: "Occupé", abs
 
 const SALONS = [
   { id: "cafe", nom: "Le café du SSSM", sujet: "On pousse la porte, on dit bonjour, on reste un peu.", actif: true, nonlus: 0 },
-  { id: "medecins", nom: "Médecins", sujet: "Entre médecins, ouvert à tous.", actif: true, nonlus: 3 },
   { id: "infirmiers", nom: "Infirmiers", sujet: "Le quotidien des infirmiers, ouvert à tous.", actif: true, nonlus: 7 },
-  { id: "pharmaciens", nom: "Pharmaciens", sujet: "PUI, logistique et bonne humeur.", actif: true, nonlus: 0 },
-  { id: "veterinaires", nom: "Vétérinaires", sujet: "Poils, plumes et écailles.", actif: true, nonlus: 0 },
-  { id: "psychologues", nom: "Psychologues", sujet: "Soutien, écoute et métier.", actif: true, nonlus: 0 },
-  { id: "formation", nom: "Formation et concours", sujet: "Révisions, oraux blancs et encouragements.", actif: true, nonlus: 2 },
-  { id: "pratiques", nom: "Pratiques professionnelles", court: "Pratiques pro", sujet: "Méthodes, organisation, matériel.", actif: true, nonlus: 0,
+  { id: "medecins", nom: "Médecins", sujet: "Entre médecins, ouvert à tous.", actif: true, nonlus: 3 },
+  { id: "autres", nom: "Autres professions de santé", court: "Autres professions", sujet: "Pharmaciens, vétérinaires, psychologues et tous les autres.", actif: true, nonlus: 0 },
+  { id: "formation", nom: "Formation et pratiques professionnelles", court: "Formation et pratiques", sujet: "Révisions, méthodes, organisation, matériel.", actif: true, nonlus: 2,
     rappel: "Aucun cas de patient ici, même anonymisé. Ni lieu, ni date, ni détail d’intervention." },
+  /* Activés progressivement après la bêta */
+  { id: "pharmaciens", nom: "Pharmaciens", sujet: "PUI, logistique et bonne humeur.", actif: false, nonlus: 0 },
+  { id: "veterinaires", nom: "Vétérinaires", sujet: "Poils, plumes et écailles.", actif: false, nonlus: 0 },
+  { id: "psychologues", nom: "Psychologues", sujet: "Soutien, écoute et métier.", actif: false, nonlus: 0 },
 ];
 
 /* dep : affiché seulement si la personne l'a choisi, et jamais quand elle est « De garde » */
@@ -32,14 +33,14 @@ const GENS = [
   { p: "Épinette", m: "inf", s: "dispo", salon: "infirmiers", dep: "Vosges" },
   { p: "Vol de nuit", m: "inf", s: "garde", salon: "infirmiers" },
   { p: "Colibri", m: "inf", s: "dispo", salon: "infirmiers" },
-  { p: "Papier bulle", m: "pha", s: "dispo", salon: "pharmaciens" },
-  { p: "Bigorneau", m: "pha", s: "occupe", salon: "pharmaciens" },
-  { p: "Bucéphale", m: "vet", s: "dispo", salon: "veterinaires" },
+  { p: "Papier bulle", m: "pha", s: "dispo", salon: "autres" },
+  { p: "Bigorneau", m: "pha", s: "occupe", salon: "autres" },
+  { p: "Bucéphale", m: "vet", s: "dispo", salon: "autres" },
   { p: "Première de cordée", m: "inf", s: "dispo", salon: "formation", role: "Modérateur" },
   { p: "Bachotage", m: "inf", s: "dispo", salon: "formation" },
   { p: "Oral blanc", m: "med", s: "dispo", salon: "formation" },
-  { p: "Rose des vents", m: "med", s: "dispo", salon: "pratiques" },
-  { p: "Boussole", m: "inf", s: "dispo", salon: "pratiques" },
+  { p: "Rose des vents", m: "med", s: "dispo", salon: "formation" },
+  { p: "Boussole", m: "inf", s: "dispo", salon: "formation" },
 ];
 
 /* t : minutes avant maintenant ; r : index du message auquel on répond ; e : entrée dans le salon */
@@ -69,20 +70,18 @@ const MESSAGES = {
     { p: "Vol de nuit", t: 14, x: "Étiquettes de couleur. Ça a changé ma vie.", r: 1 },
     { p: "Épinette", t: 6, x: "Je veux bien la liste de tes couleurs !" },
   ],
-  pharmaciens: [
+  autres: [
     { p: "Papier bulle", t: 55, x: "Inventaire terminé. Je peux enfin regarder autre chose qu’un tableur." },
     { p: "Bigorneau", t: 52, x: "Courage, il y en a un autre l’an prochain." },
+    { p: "Bucéphale", t: 20, x: "Un vétérinaire passe la tête. J’accepte toute visite, même à deux pattes." },
   ],
-  veterinaires: [{ p: "Bucéphale", t: 63, x: "Un peu de calme ici. J’accepte toute visite, même à deux pattes." }],
-  psychologues: [],
+  pharmaciens: [], veterinaires: [], psychologues: [],
   formation: [
+    { p: "Rose des vents", t: 70, x: "Comment organisez-vous l’accueil des nouveaux volontaires ? Parrainage, livret, les deux ?" },
+    { p: "Boussole", t: 66, x: "Les deux chez nous. Le parrain compte plus que le livret, de loin.", r: 0 },
     { p: "Bachotage", t: 30, x: "Oral blanc ce soir à 21 h, il reste deux places pour jouer le jury." },
     { p: "Oral blanc", t: 28, x: "J’en prends une. Je serai un jury bienveillant, promis." },
     { p: "Première de cordée", t: 8, x: "Et moi l’autre. Je serai le méchant jury 😈" },
-  ],
-  pratiques: [
-    { p: "Rose des vents", t: 70, x: "Comment organisez-vous l’accueil des nouveaux volontaires ? Parrainage, livret, les deux ?" },
-    { p: "Boussole", t: 66, x: "Les deux chez nous. Le parrain compte plus que le livret, de loin.", r: 0 },
   ],
 };
 
@@ -97,15 +96,14 @@ const DIRECT = {
   ],
   medecins: [{ p: "Stétho d’or", x: "Je peux te prêter mon plus beau carton." }],
   infirmiers: [{ p: "Vol de nuit", x: "Je la recopie et je te la poste ici demain." }],
-  pharmaciens: [{ p: "Papier bulle", x: "Merci pour le soutien moral 🙃" }],
-  formation: [{ p: "Bachotage", x: "Parfait, je ramène les sujets et ma peur panique." }],
-  pratiques: [{ p: "Rose des vents", x: "Merci, on va tester le parrainage dès la prochaine arrivée." }],
+  autres: [{ p: "Papier bulle", x: "Merci pour le soutien moral 🙃" }],
+  formation: [{ p: "Bachotage", x: "Parfait, je ramène les sujets et ma peur panique." }, { p: "Rose des vents", x: "Merci, on va tester le parrainage dès la prochaine arrivée." }],
 };
 const REPONSES = ["Bien dit !", "Ah, enfin quelqu’un de raisonnable ici 😄", "Je plussoie.", "Raconte, on a tout notre temps."];
 const SMILEYS = ["😀", "😄", "😂", "🙂", "😉", "😅", "😴", "🥱", "😎", "🤔", "🙃", "😬", "👍", "👏", "🙏", "💪", "❤️", "🎉", "☕", "🍵", "🥐", "🍰", "🌙", "🚒"];
 
 const SIGNALEMENTS = [
-  { id: 1, p: "Carabin masqué", salon: "Pratiques professionnelles", x: "[Extrait fictif] Hier, sur la commune de…, un patient de 54 ans…", motif: "Patient identifiable", par: "Boussole", t: "il y a 12 min" },
+  { id: 1, p: "Carabin masqué", salon: "Formation et pratiques professionnelles", x: "[Extrait fictif] Hier, sur la commune de…, un patient de 54 ans…", motif: "Patient identifiable", par: "Boussole", t: "il y a 12 min" },
   { id: 2, p: "Promo express", salon: "Le café du SSSM", x: "Formation à moitié prix, cliquez vite sur mon lien !", motif: "Publicité ou spam", par: "Pimprenelle", t: "il y a 1 h" },
 ];
 const MEMBRES = [

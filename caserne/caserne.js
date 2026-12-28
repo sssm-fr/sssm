@@ -53,8 +53,9 @@ const dessinerFacade = (ouvrirPortes = false) => {
   const l = actifs(), v = membre(), n = dedans().filter(g => l.some(s => s.id === g.salon)).length;
   /* Avant connexion : le total seul, et toutes les portes identiques */
   $("#nb-total").textContent = v || n >= 5 ? pluriel(n, "personne est là en ce moment", "personnes sont là en ce moment") : "La Caserne est ouverte";
+  $("#portes").classList.toggle("cinq", l.length === 5);
   $("#portes").innerHTML = l.map(s => { const g = dans(s.id), h = volet(g.length);
-    return `<button type="button" class="porte" data-salon="${s.id}" ${v ? "" : "disabled"} aria-label="${esc(s.nom)}${v ? ", " + pluriel(g.length, "présent", "présents") : ", réservé aux membres"}"><span class="baie">${v ? `<span class="gens-porte">${g.slice(0, 5).map(x => `<span class="gus ${x.m}"></span>`).join("")}</span>` : ""}<span class="volet${v && !g.length ? " eteint" : ""}" data-h="${h}" style="height:${v && !ouvrirPortes ? h : 88}%"></span>${v ? `<span class="compte">${g.length}</span>` : ""}</span><span class="nom"><span class="long">${esc(s.nom)}</span><span class="court">${esc(s.court || s.nom)}</span></span></button>` }).join("");
+    return `<button type="button" class="porte" data-salon="${s.id}" ${v ? "" : "disabled"} aria-label="${esc(s.nom)}${v ? ", " + pluriel(g.length, "présent", "présents") : ", réservé aux membres"}"><span class="baie">${v ? `<span class="gens-porte">${g.slice(0, l.length === 5 && s === l[0] ? 9 : 5).map(x => `<span class="gus ${x.m}"></span>`).join("")}</span>` : ""}<span class="volet${v && !g.length ? " eteint" : ""}" data-h="${h}" style="height:${v && !ouvrirPortes ? h : 88}%"></span>${v ? `<span class="compte">${g.length}</span>` : ""}</span><span class="nom"><span class="long">${esc(s.nom)}</span><span class="court">${esc(s.court || s.nom)}</span></span></button>` }).join("");
   if (ouvrirPortes) { $("#portes").getBoundingClientRect(); $$("#portes .volet").forEach(e => e.style.height = e.dataset.h + "%") }
 };
 $("#portes").onclick = e => { const b = e.target.closest("[data-salon]"); if (b) { entrer(b.dataset.salon); location.hash = "salons" } };
@@ -84,15 +85,15 @@ const ETAPES = {
     <button class="btn">Continuer</button></form>`,
   2: () => `<form data-f="methode">${tete("Choisir un mode de vérification")}
     <p>L’inscription seule n’ouvre pas les salons. Montrez-nous que vous êtes du métier, un modérateur validera.</p>
-    ${[["mail", "Mon e-mail professionnel de SDIS", "Le plus rapide. Adresse individuelle uniquement."], ["carte", "Ma carte professionnelle", "Si vous n’avez pas d’e-mail de SDIS. Photo effacée dès la décision."], ["parrain", "Un collègue me parraine", "Un membre vérifié vous remet un code."]].map(([k, a, b]) => `<label class="choix"><input type="radio" name="methode" value="${k}" ${demande.methode === k ? "checked" : ""}><span>${a}<small>${b}</small></span></label>`).join("")}
+    ${[["mail", "Mon e-mail de SDIS, BSPP ou BMPM", "Le plus rapide. Adresse individuelle uniquement."], ["carte", "Ma carte professionnelle", "Si vous n’avez pas d’e-mail institutionnel. Photo effacée dès la décision."], ["parrain", "Un collègue me parraine", "Un membre vérifié vous remet un code."]].map(([k, a, b]) => `<label class="choix"><input type="radio" name="methode" value="${k}" ${demande.methode === k ? "checked" : ""}><span>${a}<small>${b}</small></span></label>`).join("")}
     <button class="btn">Continuer</button>${retour}</form>`,
   3: () => ({
-    mail: () => `<form data-f="mail">${tete("Votre e-mail de SDIS")}
+    mail: () => `<form data-f="mail">${tete("Votre e-mail institutionnel")}
       <label>Adresse institutionnelle<input value="prenom.nom@sdis-a.example" readonly><small>Elle sert une seule fois. Nous ne gardons que le domaine et une empreinte, pour éviter les doublons.</small></label>
       ${codeEnvoye ? '<label>Code reçu par e-mail<input value="482 913" readonly><small>Valable 15 minutes.</small></label><button class="btn">Envoyer ma demande</button>' : '<button class="btn">Recevoir un code</button>'}${retour}
       <p class="aide">Les boîtes partagées (contact@, secretariat@) ne sont pas acceptées.</p></form>`,
     carte: () => `<form data-f="carte">${tete("Votre carte professionnelle")}
-      <p>Laissez visibles votre photo, votre nom, votre profession et votre SDIS. <b>Cachez le reste, matricule compris.</b></p>
+      <p>Laissez visibles votre photo, votre nom, votre profession et votre service. <b>Cachez le reste, matricule compris.</b></p>
       ${carteJointe ? carte() : '<button type="button" class="depot" data-joindre="1">Joindre une carte d’exemple<small>Simulation, aucun fichier réel n’est demandé</small></button>'}
       <p class="aide">Seuls les modérateurs habilités la voient. Elle est effacée dès la décision, et au plus tard après 7 jours.</p>
       <button class="btn" ${carteJointe ? "" : "disabled"}>Envoyer ma demande</button>${retour}</form>`,

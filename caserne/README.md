@@ -9,11 +9,16 @@ Ouvrir `index.html`, ou lancer `python3 -m http.server` à la racine puis `/case
 ## Décisions validées le 28 décembre 2026
 - Bêta fermée sur invitation, 15 à 30 personnes ; codes contrôlés côté serveur.
 - Conservation de 7 jours, réglable.
-- Salons activables un par un. « Pratiques professionnelles » remplace « Retours d'expérience ».
+- Salons activables un par un. Bêta avec cinq salons : Le café du SSSM, Infirmiers, Médecins, Autres professions de santé,
+  Formation et pratiques professionnelles. Pharmaciens, Vétérinaires et Psychologues sont prêts mais fermés.
+- Validation humaine obligatoire, deux personnes habilitées au plus pour les justificatifs, BSPP et BMPM admis.
 - Ni messagerie privée, ni fichiers, ni salons vocaux au départ.
 - Département facultatif, masqué par défaut, et jamais affiché avec le statut « De garde ».
 - Communauté indépendante, sans lien officiel avec les SDIS.
 - Éditeur responsable, conservation légale et confidentialité à régler avant la bêta.
+
+Le socle technique (base, droits, tests, fonctions) est dans `supabase/`, à installer avec `supabase/CONFIGURATION.md`.
+La présence passe par la base et non par « Presence » de Supabase, qu'un navigateur peut falsifier.
 
 ## Accès privé (décidé le 28 décembre 2026)
 Réservé aux personnels de santé des services d'incendie et de secours. L'inscription n'ouvre aucun salon.

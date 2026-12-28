@@ -1,0 +1,196 @@
+-- La Caserne : tests de sécurité. Tout se passe dans une transaction ANNULÉE à la fin : rien n'est conservé.
+-- À lancer dans un projet neuf, avant toute inscription réelle. Résultat attendu : 0 échec.
+begin;
+create schema essai; grant usage on schema essai to anon, authenticated, service_role;
+create table essai.resultats (n int generated always as identity, ok boolean, nom text, detail text); grant all on essai.resultats to anon, authenticated, service_role;
+create table essai.v (cle text primary key, val text); grant all on essai.v to anon, authenticated, service_role;
+-- Se mettre à la place de quelqu'un, comme le fait l'API
+create function essai.comme(p text, p_aal text default 'aal1') returns void language plpgsql as $$ declare u text; begin
+  perform set_config('role', 'none', true);
+  if p in ('anon','service_role') then perform set_config('request.jwt.claims', json_build_object('role', p)::text, true); perform set_config('role', p, true);
+  elsif p = 'maitre' then perform set_config('request.jwt.claims', '', true);
+  else select val into strict u from essai.v where cle = p; perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', p_aal)::text, true); perform set_config('role', 'authenticated', true); end if; end $$;
+create function essai.v(p text) returns text language sql stable as $$ select val from essai.v where cle = p $$;
+create function essai.vaut(nom text, q text, attendu text) returns void language plpgsql as $$ declare r text; begin
+  begin execute q into r; exception when others then r := 'ERREUR ' || sqlerrm; end;
+  insert into essai.resultats (ok, nom, detail) values (r is not distinct from attendu, nom, format('obtenu %s, attendu %s', coalesce(r, 'null'), coalesce(attendu, 'null'))); end $$;
+create function essai.refuse(nom text, q text, motif text default '') returns void language plpgsql as $$ begin
+  begin execute q; insert into essai.resultats (ok, nom, detail) values (false, nom, 'ACCEPTÉ alors que le refus était attendu');
+  exception when others then insert into essai.resultats (ok, nom, detail) values (sqlerrm ilike '%' || motif || '%' and sqlstate not in ('42883','42601','42P01','42703'), nom, sqlstate || ' ' || sqlerrm); end; end $$;
+create function essai.passe(nom text, q text) returns void language plpgsql as $$ begin
+  begin execute q; insert into essai.resultats (ok, nom) values (true, nom); exception when others then insert into essai.resultats (ok, nom, detail) values (false, nom, sqlstate || ' ' || sqlerrm); end; end $$;
+create function essai.inscrire(p text, p_code text, p_metier text default 'infirmier', p_confirme boolean default true, p_charte text default 'oui') returns void language plpgsql as $$ declare u uuid := gen_random_uuid(); begin
+  insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', u || '@essai.invalid', jsonb_build_object('pseudo', p, 'metier', p_metier, 'code', p_code, 'charte', p_charte), case when p_confirme then now() end);
+  insert into essai.v values (p, u) on conflict (cle) do update set val = excluded.val; end $$;
+
+-- A. Inscription
+select essai.refuse('A1 inscription sans invitation', $q$ select essai.inscrire('Intrus', '') $q$, 'Invitation');
+select essai.refuse('A2 code inventé', $q$ select essai.inscrire('Intrus', 'CAS-0000-0000-0000') $q$, 'Invitation');
+insert into essai.v select 'c0', prive.premiere_invitation();
+select essai.inscrire('Patron', essai.v('c0'), 'medecin');
+select essai.refuse('A3 invitation réutilisée', $q$ select essai.inscrire('Intrus', essai.v('c0')) $q$, 'Invitation');
+select essai.vaut('A4 inscrit = en attente', $q$ select statut from prive.comptes where id = essai.v('Patron')::uuid $q$, 'en_attente');
+select essai.vaut('A5 code et pseudonyme absents du compte Auth', $q$ select raw_user_meta_data::text from auth.users where id = essai.v('Patron')::uuid $q$, '{}');
+select essai.passe('A6 premier administrateur', $q$ select prive.nommer_premier_admin('Patron') $q$);
+select essai.refuse('A7 second « premier administrateur »', $q$ select prive.nommer_premier_admin('Patron') $q$, 'existe déjà');
+
+select essai.comme('Patron', 'aal1');
+select essai.refuse('A8 administrateur sans double authentification', $q$ select creer_invitation() $q$, 'refusé');
+select essai.comme('Patron', 'aal2');
+select essai.passe('A9 administrateur avec double authentification', $q$ insert into essai.v select 'c' || g, creer_invitation() from generate_series(1, 14) g $q$);
+select essai.comme('maitre');
+select essai.refuse('A10 inscriptions fermées par défaut', $q$ select essai.inscrire('Alice', essai.v('c1')) $q$, 'fermées');
+select essai.comme('Patron', 'aal2'); select changer_reglages('{"inscriptions_ouvertes": true, "ouvert": true}'); select approuver_domaine('sdis-a.example');
+select essai.refuse('A11 messagerie grand public refusée', $q$ select approuver_domaine('gmail.com') $q$, 'grand public');
+select essai.comme('maitre');
+select essai.refuse('A12 charte non acceptée', $q$ select essai.inscrire('Alice', essai.v('c1'), 'infirmier', true, 'non') $q$, 'Charte');
+select essai.refuse('A13 pseudonyme réservé', $q$ select essai.inscrire('Modérateur', essai.v('c1')) $q$, 'réservé');
+select essai.refuse('A14 pseudonyme avec balise', $q$ select essai.inscrire('<b>Al</b>', essai.v('c1')) $q$, 'check');
+select essai.refuse('A15 profession inconnue', $q$ select essai.inscrire('Alice', essai.v('c1'), 'admin') $q$, 'check');
+select essai.inscrire('Alice', essai.v('c1')); select essai.inscrire('Bruno', essai.v('c2'), 'medecin'); select essai.inscrire('Chloé', essai.v('c3')); select essai.inscrire('David', essai.v('c4')); select essai.inscrire('Emma', essai.v('c5'), 'pharmacien', false);
+select essai.inscrire('Modo', essai.v('c6')); select essai.inscrire('Habile', essai.v('c7')); select essai.inscrire('Filleul', essai.v('c8'));
+select essai.refuse('A16 pseudonyme imité (accent, majuscule)', $q$ select essai.inscrire('CHLOE', essai.v('c9')) $q$, 'unique');
+
+-- B. Un compte en attente ne voit rien
+insert into public.messages (salon_id, auteur_id, texte) select s.id, essai.v('Patron')::uuid, 'secret' from public.salons s where code = 'cafe';
+insert into essai.v select 'cafe', id::text from public.salons where code = 'cafe'; insert into essai.v select 'pharma', id::text from public.salons where code = 'pharmaciens';
+insert into essai.v select 'm1', max(id)::text from public.messages;
+create function essai.rien(p text) returns void language plpgsql as $$ declare t text; f text; begin
+  foreach t in array array['messages','salons','profils'] loop perform essai.vaut(p || ' : lire ' || t, 'select count(*) from public.' || t, '0'); end loop;
+  perform essai.vaut(p || ' : liste des présents', 'select count(*) from presents()', '0');
+  perform essai.refuse(p || ' : écrire', $q$ select envoyer_message(essai.v('cafe')::uuid, 'coucou') $q$, 'refusé');
+  perform essai.refuse(p || ' : indiquer sa saisie', $q$ select je_tape(essai.v('cafe')::uuid) $q$, 'refusé');
+  perform essai.refuse(p || ' : se déclarer présent', $q$ select battre(essai.v('cafe')::uuid) $q$, 'refusé');
+  perform essai.refuse(p || ' : signaler', $q$ select signaler(essai.v('m1')::bigint, 'spam') $q$, 'refusé');
+  perform essai.refuse(p || ' : parrainer', $q$ select creer_parrainage(true) $q$);
+  foreach t in array array['caserne', 'salon:' || essai.v('cafe')] loop perform set_config('realtime.topic', t, true);
+    perform essai.vaut(p || ' : temps réel ' || split_part(t, ':', 1), format('select count(*) from realtime.messages where topic = %L', t), '0'); end loop;
+  foreach f in array array['lister_demandes()','lister_membres()','lister_signalements()','lister_journal()','lister_invitations()','lister_domaines()','statistiques()','lire_reglages()'] loop
+    perform essai.refuse(p || ' : ' || f, 'select * from ' || f, 'refusé'); end loop; end $$;
+select essai.comme('Alice'); select essai.rien('B en attente'); select essai.comme('Alice', 'aal2'); select essai.rien('B en attente aal2');
+select essai.vaut('B lit son propre compte', $q$ select mon_compte() ->> 'statut' $q$, 'en_attente');
+select essai.comme('anon');
+select essai.refuse('B anonyme : messages', 'select * from public.messages', 'permission'); select essai.refuse('B anonyme : profils', 'select * from public.profils', 'permission'); select essai.refuse('B anonyme : salons', 'select * from public.salons', 'permission');
+select essai.refuse('B anonyme : mon_compte', 'select mon_compte()', 'permission'); select essai.refuse('B anonyme : écrire', $q$ select envoyer_message(essai.v('cafe')::uuid, 'x') $q$, 'permission');
+select essai.passe('B anonyme : total public', 'select presents_total()');
+
+-- C. S'accorder des droits soi-même
+select essai.comme('Alice', 'aal2');
+select essai.refuse('C1 lire les comptes', 'select * from prive.comptes', 'permission'); select essai.refuse('C2 se vérifier', $q$ update prive.comptes set statut = 'verifie' $q$, 'permission');
+select essai.refuse('C3 se nommer administrateur', $q$ select changer_role(auth.uid(), 'administrateur') $q$, 'refusé'); select essai.refuse('C4 valider sa demande', $q$ select decider_demande(auth.uid(), true) $q$, 'refusé');
+select essai.refuse('C5 modifier un profil', $q$ update public.profils set metier = 'medecin' $q$, 'permission'); select essai.refuse('C6 écrire directement un message', $q$ insert into public.messages (salon_id, auteur_id, texte) values (essai.v('cafe')::uuid, auth.uid(), 'x') $q$, 'permission');
+select essai.refuse('C7 fonction serveur interdite', $q$ select serveur_creer_code(auth.uid(), 'sdis-a.example', 'h', true, '000000') $q$, 'permission'); select essai.refuse('C8 premier administrateur', $q$ select prive.nommer_premier_admin('Alice') $q$, 'permission');
+select essai.refuse('C9 émettre en temps réel', $q$ insert into realtime.messages (topic, extension, payload) values ('salon:' || essai.v('cafe'), 'broadcast', '{}') $q$);
+select essai.refuse('C10 lire les invitations', 'select * from prive.invitations', 'permission');
+
+-- D. Vérification par e-mail institutionnel
+select essai.comme('service_role');
+select essai.refuse('D1 domaine non approuvé', $q$ select serveur_creer_code(essai.v('Alice')::uuid, 'autre.example', 'hA', true, '123456') $q$, 'non approuvé');
+select essai.refuse('D2 e-mail de connexion non confirmé', $q$ select serveur_creer_code(essai.v('Emma')::uuid, 'sdis-a.example', 'hE', true, '123456') $q$, 'refusé');
+select essai.passe('D3 code envoyé', $q$ select serveur_creer_code(essai.v('Alice')::uuid, 'sdis-a.example', 'hA', true, '123456') $q$);
+select essai.comme('Alice');
+select essai.vaut('D4 cinq codes faux', $q$ select string_agg(confirmer_code(g::text)::text, ',') from generate_series(1, 5) g $q$, 'false,false,false,false,false');
+select essai.vaut('D5 bon code après cinq essais', $q$ select confirmer_code('123456') $q$, 'false');
+select essai.comme('service_role'); select serveur_creer_code(essai.v('Alice')::uuid, 'sdis-a.example', 'hA', true, '222333');
+select essai.comme('Bruno'); select essai.vaut('D6 code d’un autre compte', $q$ select confirmer_code('222333') $q$, 'false');
+select essai.comme('Alice'); select essai.vaut('D7 bon code', $q$ select confirmer_code('222 333') $q$, 'true'); select essai.vaut('D8 toujours en attente', $q$ select mon_compte() ->> 'statut' $q$, 'en_attente');
+select essai.vaut('D9 et ne lit toujours rien', 'select count(*) from public.messages', '0');
+select essai.comme('service_role'); select essai.refuse('D10 même adresse, autre compte', $q$ select serveur_creer_code(essai.v('Bruno')::uuid, 'sdis-a.example', 'hA', true, '123456') $q$, 'déjà utilisée');
+select serveur_creer_code(essai.v('Alice')::uuid, 'sdis-a.example', 'hA', true, '1'); select essai.refuse('D11 plus de trois codes par jour', $q$ select serveur_creer_code(essai.v('Alice')::uuid, 'sdis-a.example', 'hA', true, '2') $q$, 'Trop rapide');
+
+-- E. Équipe : un modérateur, une personne habilitée
+select essai.comme('service_role'); select serveur_creer_code(essai.v('Modo')::uuid, 'sdis-a.example', 'hM', true, '111111'); select serveur_creer_code(essai.v('Habile')::uuid, 'sdis-a.example', 'hH', true, '111111');
+select essai.comme('Modo'); select confirmer_code('111111'); select essai.comme('Habile'); select confirmer_code('111111');
+select essai.comme('Patron', 'aal2'); select essai.passe('E1 validation par l’administrateur', $q$ select decider_demande(essai.v('Modo')::uuid, true), decider_demande(essai.v('Habile')::uuid, true) $q$);
+select changer_role(essai.v('Modo')::uuid, 'moderateur'), changer_role(essai.v('Habile')::uuid, 'moderateur'), definir_habilitation(essai.v('Habile')::uuid, true);
+select essai.refuse('E2 troisième personne habilitée', $q$ select definir_habilitation(essai.v('Modo')::uuid, true) $q$, 'Deux personnes');
+select essai.comme('Modo', 'aal1'); select essai.refuse('E3 modérateur sans double authentification', $q$ select * from lister_demandes() $q$, 'refusé');
+select essai.comme('Modo', 'aal2'); select essai.passe('E4 modérateur valide un e-mail', $q$ select decider_demande(essai.v('Alice')::uuid, true) $q$);
+select essai.refuse('E5 modérateur : bannir', $q$ select bannir_membre(essai.v('Alice')::uuid, 'x') $q$, 'refusé'); select essai.refuse('E6 modérateur : rôle', $q$ select changer_role(essai.v('Alice')::uuid, 'moderateur') $q$, 'refusé');
+select essai.refuse('E7 modérateur : suspendre l’administrateur', $q$ select suspendre_membre(essai.v('Patron')::uuid, 1, 'x') $q$, 'refusé'); select essai.refuse('E8 modérateur : réglages', $q$ select changer_reglages('{"ouvert":false}') $q$, 'refusé');
+select essai.refuse('E9 modérateur : domaines', $q$ select approuver_domaine('sdis-b.example') $q$, 'refusé'); select essai.refuse('E10 modérateur : salons', $q$ select ouvrir_salon(essai.v('pharma')::uuid, true) $q$, 'refusé');
+
+-- F. Justificatifs
+select essai.comme('Bruno'); insert into essai.v values ('f1', essai.v('Bruno') || '/' || gen_random_uuid());
+select essai.refuse('F1 déposer chez un autre', $q$ insert into storage.objects (bucket_id, name) values ('justificatifs', essai.v('Alice') || '/' || gen_random_uuid()) $q$);
+select essai.passe('F2 déposer sa carte', $q$ insert into storage.objects (bucket_id, name) values ('justificatifs', essai.v('f1')) $q$);
+select essai.passe('F3 demande par carte', $q$ select demander_par_carte(essai.v('f1')) $q$); select essai.vaut('F4 même le déposant ne la relit pas', 'select count(*) from storage.objects', '0');
+select essai.comme('Alice'); select essai.vaut('F5 un membre ne la voit pas', 'select count(*) from storage.objects', '0'); select essai.refuse('F6 un membre ne peut plus en déposer', $q$ insert into storage.objects (bucket_id, name) values ('justificatifs', essai.v('Alice') || '/' || gen_random_uuid()) $q$);
+select essai.comme('Modo', 'aal2'); select essai.refuse('F7 modérateur non habilité', $q$ select ouvrir_justificatif(essai.v('Bruno')::uuid) $q$, 'refusé'); select essai.refuse('F8 et ne décide pas', $q$ select decider_demande(essai.v('Bruno')::uuid, true) $q$, 'refusé');
+select essai.comme('Habile', 'aal2'); select essai.vaut('F9 habilité, avant ouverture tracée', 'select count(*) from storage.objects', '0'); select essai.refuse('F10 valider sans avoir regardé', $q$ select decider_demande(essai.v('Bruno')::uuid, true) $q$, 'Ouvrez');
+select essai.passe('F11 ouverture', $q$ select ouvrir_justificatif(essai.v('Bruno')::uuid) $q$); select essai.vaut('F12 lisible ensuite', 'select count(*) from storage.objects', '1');
+select essai.passe('F13 décision', $q$ select decider_demande(essai.v('Bruno')::uuid, true) $q$); select essai.vaut('F14 plus lisible après décision', 'select count(*) from storage.objects', '0');
+select essai.comme('service_role'); select essai.vaut('F15 effacement programmé', 'select count(*) from serveur_fichiers_a_effacer()', '1');
+select essai.comme('maitre'); select essai.vaut('F16 consultation inscrite au journal', $q$ select count(*) from prive.journal where action = 'justificatif consulté' and acteur = essai.v('Habile')::uuid $q$, '1');
+
+-- G. Parrainage
+select essai.comme('Alice'); select essai.refuse('G1 sans attestation', 'select creer_parrainage(false)', 'refusé'); insert into essai.v select 'par', creer_parrainage(true);
+select essai.passe('G2 deux autres codes', 'select creer_parrainage(true), creer_parrainage(true)'); select essai.refuse('G3 quatrième code', 'select creer_parrainage(true)', 'Trois');
+select essai.comme('Modo'); insert into essai.v select 'parM', creer_parrainage(true);
+select essai.comme('Filleul'); select essai.passe('G4 demande parrainée', $q$ select demander_par_parrainage(essai.v('parM')) $q$);
+select essai.comme('Modo', 'aal2'); select essai.refuse('G5 le parrain ne valide pas son filleul', $q$ select decider_demande(essai.v('Filleul')::uuid, true) $q$, 'parrain');
+select essai.comme('Habile', 'aal2'); select essai.passe('G6 un autre modérateur valide', $q$ select decider_demande(essai.v('Filleul')::uuid, true) $q$);
+select essai.comme('Filleul'); select essai.refuse('G7 un filleul récent ne parraine pas', 'select creer_parrainage(true)', '30 jours');
+select essai.comme('David'); select essai.refuse('G8 code déjà utilisé', $q$ select demander_par_parrainage(essai.v('parM')) $q$, 'invalide');
+
+-- H. Conversations
+select essai.comme('Alice');
+select essai.vaut('H1 membre vérifié : cinq salons', 'select count(*) from public.salons', '5'); select essai.passe('H2 écrire', $q$ insert into essai.v select 'mA', envoyer_message(essai.v('cafe')::uuid, '<img src=x onerror=alert(1)>') $q$);
+select essai.vaut('H3 lire', 'select count(*) from public.messages', '2'); select essai.refuse('H4 salon fermé', $q$ select envoyer_message(essai.v('pharma')::uuid, 'x') $q$, 'refusé');
+select essai.refuse('H5 message vide', $q$ select envoyer_message(essai.v('cafe')::uuid, E' \n ') $q$, 'vide'); select essai.refuse('H6 message trop long', $q$ select envoyer_message(essai.v('cafe')::uuid, repeat('a', 1001)) $q$, 'long');
+select essai.passe('H7 dix messages par minute', $q$ select envoyer_message(essai.v('cafe')::uuid, 'n' || g) from generate_series(1, 9) g $q$); select essai.refuse('H8 le onzième est freiné', $q$ select envoyer_message(essai.v('cafe')::uuid, 'x') $q$, 'Trop rapide');
+select essai.refuse('H9 supprimer le message d’un autre', $q$ select supprimer_message(essai.v('m1')::bigint) $q$, 'refusé'); select essai.refuse('H10 modifier un message', $q$ update public.messages set texte = 'faux' $q$, 'permission');
+select essai.refuse('H11 qui a proposé un salon', 'select propose_par from public.salons', 'permission');
+select set_config('realtime.topic', 'salon:' || essai.v('cafe'), true);
+select essai.vaut('H12 temps réel reçu', $q$ select count(*) > 0 from realtime.messages where topic = realtime.topic() $q$, 'true');
+select essai.vaut('H13 aucun texte dans le temps réel', $q$ select count(*) from realtime.messages where topic = realtime.topic() and (payload ? 'texte' or payload::text like '%onerror%') $q$, '0');
+select set_config('realtime.topic', 'membre:' || essai.v('Bruno'), true); select essai.vaut('H14 canal personnel d’un autre', $q$ select count(*) from realtime.messages where topic = 'membre:' || essai.v('Bruno') $q$, '0');
+select set_config('realtime.topic', 'salon:' || essai.v('pharma'), true); select essai.vaut('H15 canal d’un salon fermé', $q$ select count(*) from realtime.messages $q$, '0');
+-- blocage
+select essai.comme('Bruno'); select essai.vaut('H16 avant blocage', 'select count(*) from public.messages', '11'); insert into public.blocages (bloque) values (essai.v('Alice')::uuid); select essai.vaut('H17 après blocage', 'select count(*) from public.messages', '1');
+select essai.refuse('H18 bloquer au nom d’un autre', $q$ insert into public.blocages (bloqueur, bloque) values (essai.v('Alice')::uuid, essai.v('Patron')::uuid) $q$); select essai.comme('Alice'); select essai.vaut('H19 on ne sait pas qui nous bloque', 'select count(*) from public.blocages', '0');
+-- présence et « De garde »
+select essai.passe('H20 présence', $q$ select battre(essai.v('cafe')::uuid) $q$); select essai.vaut('H21 liste des présents', 'select count(*) from presents()', '1');
+select definir_departement('57', true); select essai.vaut('H22 département affiché si choisi', 'select departement from public.profils where id = auth.uid()', '57');
+select definir_presence('garde'); select essai.vaut('H23 « De garde » masque le département', 'select departement from public.profils where id = auth.uid()', null);
+select definir_departement('57', true); select essai.vaut('H24 même en le remettant', 'select departement from public.profils where id = auth.uid()', null);
+select essai.comme('maitre'); select prive.chaque_minute(); select essai.comme('anon'); select essai.vaut('H25 total public absent sous 5', 'select presents_total()', null);
+-- conservation
+select essai.comme('maitre'); update public.messages set cree_le = now() - interval '8 days' where id = essai.v('m1')::bigint; select essai.comme('Filleul'); select essai.vaut('H26 message de 8 jours illisible, même avant purge', $q$ select count(*) from public.messages where id = essai.v('m1')::bigint $q$, '0');
+select essai.comme('maitre'); select prive.purger(); select essai.vaut('H27 puis effacé', $q$ select count(*) from public.messages where id = essai.v('m1')::bigint $q$, '0');
+
+-- I. Signalement, suspension, bannissement
+select essai.comme('Filleul'); select essai.passe('I1 signaler un patient identifiable', $q$ select signaler(essai.v('mA')::bigint, 'patient') $q$); select essai.vaut('I2 retiré aussitôt', $q$ select count(*) from public.messages where id = essai.v('mA')::bigint $q$, '0');
+select essai.comme('Modo', 'aal2'); select essai.vaut('I3 modérateur voit le signalement', 'select count(*) from lister_signalements()', '1'); select essai.passe('I4 le restaure', 'select traiter_signalement(id, false) from lister_signalements()');
+select essai.comme('Filleul'); select essai.vaut('I5 message de retour', $q$ select count(*) from public.messages where id = essai.v('mA')::bigint $q$, '1');
+insert into essai.v select 'm2', max(id)::text from public.messages;
+select essai.comme('Modo', 'aal2'); select essai.passe('I6 suspendre', $q$ select suspendre_membre(essai.v('Filleul')::uuid, 24, 'propos') $q$);
+select essai.comme('Filleul'); select essai.rien('I suspendu'); select essai.vaut('I7 connaît son motif', $q$ select mon_compte() ->> 'motif' $q$, 'propos');
+select essai.comme('maitre'); update prive.comptes set suspendu_jusqu_a = now() - interval '1 second' where id = essai.v('Filleul')::uuid; select essai.comme('Filleul'); select essai.vaut('I8 fin de suspension automatique', 'select count(*) > 0 from public.messages', 'true');
+select essai.comme('Patron', 'aal2'); select essai.passe('I9 bannir', $q$ select bannir_membre(essai.v('Bruno')::uuid, 'charte') $q$);
+select essai.comme('Bruno'); select essai.rien('I banni, session encore ouverte'); select essai.refuse('I10 banni : redemander l’accès', $q$ select confirmer_code('1') $q$, 'refusé');
+select essai.comme('Patron', 'aal2'); select essai.refuse('I11 se bannir', $q$ select bannir_membre(auth.uid(), 'x') $q$, 'refusé'); select bannir_membre(essai.v('Modo')::uuid, 'x');
+select essai.comme('Modo', 'aal2'); select essai.rien('I modérateur banni'); select essai.comme('service_role'); select essai.refuse('I12 adresse d’un banni réutilisée', $q$ select serveur_creer_code(essai.v('Chloé')::uuid, 'sdis-a.example', 'hM', true, '1') $q$, 'déjà utilisée');
+select essai.comme('Patron', 'aal2'); select changer_reglages('{"ouvert": false}'); select essai.comme('Alice'); select essai.rien('I arrêt d’urgence');
+select essai.comme('Patron', 'aal2'); select changer_reglages('{"ouvert": true, "capacite": 5}'); select essai.comme('maitre'); select essai.refuse('I13 capacité atteinte', $q$ select essai.inscrire('Trop', essai.v('c10')) $q$, 'fermées');
+
+-- J. Départ et purge
+select essai.comme('Patron', 'aal2'); select essai.refuse('J1 dernier administrateur ne part pas', 'select supprimer_mon_compte()', 'administrateur');
+select essai.comme('Alice'); select essai.passe('J2 supprimer son compte', 'select supprimer_mon_compte()'); select essai.comme('maitre');
+select essai.vaut('J3 plus aucune trace', $q$ select (select count(*) from auth.users where id = essai.v('Alice')::uuid) + (select count(*) from public.messages where auteur_id = essai.v('Alice')::uuid) + (select count(*) from prive.verifications where user_id = essai.v('Alice')::uuid) $q$, '0');
+update prive.comptes set cree_le = now() - interval '3 days' where id = essai.v('Emma')::uuid; select prive.purger(); select essai.vaut('J4 compte jamais confirmé effacé', $q$ select count(*) from auth.users where id = essai.v('Emma')::uuid $q$, '0');
+
+-- K. Contrôles généraux : une future modification qui ouvrirait une porte doit faire échouer ces tests
+select essai.vaut('K1 RLS active partout', $q$ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p') and n.nspname in ('public','prive') and not c.relrowsecurity $q$, '0');
+select essai.vaut('K2 aucune table ouverte aux anonymes', $q$ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','v','m','p') and n.nspname in ('public','prive') and has_table_privilege('anon', c.oid, 'select,insert,update,delete') $q$, '0');
+select essai.vaut('K3 anonymes : une seule fonction', $q$ select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','prive') and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') $q$, 'presents_total');
+select essai.vaut('K4 aucune table privée accordée', $q$ select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname = 'prive' and has_table_privilege('authenticated', c.oid, 'select,insert,update,delete') $q$, '0');
+select essai.vaut('K5 fonctions à droits élevés protégées', $q$ select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','prive') and p.prosecdef and not exists (select 1 from unnest(p.proconfig) x where x like 'search_path=%') $q$, '0');
+select essai.vaut('K6 fonctions serveur réservées', $q$ select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'serveur\_%' and has_function_privilege('authenticated', p.oid, 'execute') $q$, '0');
+select essai.vaut('K7 écriture directe : blocages seulement', $q$ select string_agg(c.relname, ',') from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname = 'public' and has_table_privilege('authenticated', c.oid, 'insert,update,delete,truncate') $q$, 'blocages');
+select essai.vaut('K8 aucune émission temps réel', $q$ select count(*) from pg_policies where schemaname = 'realtime' and cmd in ('INSERT','ALL') $q$, '0');
+select essai.vaut('K9 espace justificatifs privé', $q$ select public::text from storage.buckets where id = 'justificatifs' $q$, 'false');
+
+select essai.comme('maitre');
+select count(*) filter (where ok) as reussis, count(*) filter (where not ok) as echecs, coalesce(string_agg(nom || ' [' || coalesce(detail, '') || ']', E'\n' order by n) filter (where not ok), 'Tout est conforme') as details from essai.resultats;
+rollback;
