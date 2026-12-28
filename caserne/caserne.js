@@ -7,12 +7,14 @@ const garder = (k, v) => { try { localStorage.setItem(k, v) } catch {} };
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
 
 const moi = GENS.find(g => g.moi), bloques = new Set();
-let ici = "cafe", reponseA = null, acces = "connexion", rubrique = "apercu", conservation = "7 jours", capacite = 30, ecran = "";
+let ici = "cafe", reponseA = null, acces = "connexion", rubrique = "apercu", conservation = "7 jours", capacite = 30, ecran = "", session = "visiteur", etape = 1, codeEnvoye = false, carteJointe = false, demande = { methode: "mail" };
 const connus = new Map(GENS.map(g => [g.p, g]));
 const qui = p => connus.get(p) || { p, m: (MEMBRES.find(x => x.p === p) || {}).m || "inf", s: "absent" };
 const salon = id => SALONS.find(s => s.id === id);
 const actifs = () => SALONS.filter(s => s.actif);
-const dans = id => GENS.filter(g => g.salon === id && !bloques.has(g.p));
+const dedans = () => GENS.filter(g => !g.moi || session === "verifie");
+const dans = id => dedans().filter(g => g.salon === id && !bloques.has(g.p));
+const badge = '<svg class="vf" role="img" aria-label="Membre vérifié"><title>Membre vérifié</title><use href="#vf"/></svg>';
 const base = Date.now();
 for (const l of Object.values(MESSAGES)) for (const m of l) m.h = new Date(base - m.t * 60000);
 const heure = d => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -35,17 +37,18 @@ const guetTheme = new MutationObserver(boutonTheme);
 guetTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
 let minuteur;
-const dire = t => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(minuteur); minuteur = setTimeout(() => e.classList.remove("on"), 2800) };
+const dire = t => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(minuteur); minuteur = setTimeout(() => e.classList.remove("on"), 2200) };
 const dlg = $("#dlg");
 const ouvrir = html => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal() };
 dlg.addEventListener("click", e => { if (e.target === dlg || e.target.closest("[data-fermer]")) dlg.close() });
 
 /* ---------- Accueil ---------- */
-const dessinerFacade = () => {
-  const l = actifs(), n = GENS.filter(g => l.some(s => s.id === g.salon)).length;
-  $("#nb-total").textContent = pluriel(n, "personne est là en ce moment", "personnes sont là en ce moment");
-  $("#portes").innerHTML = l.map(s => { const g = dans(s.id);
-    return `<button type="button" class="porte" data-salon="${s.id}" aria-label="${esc(s.nom)}, ${pluriel(g.length, "présent", "présents")}"><span class="baie"><span class="gens-porte">${g.slice(0, 5).map(x => `<span class="gus ${x.m}"></span>`).join("")}</span><span class="volet" style="height:${volet(g.length)}%"></span><span class="compte">${g.length}</span></span><span class="nom"><span class="long">${esc(s.nom)}</span><span class="court">${esc(s.court || s.nom)}</span></span></button>` }).join("");
+const dessinerFacade = (ouvrirPortes = false) => {
+  const l = actifs(), v = session === "verifie", n = dedans().filter(g => l.some(s => s.id === g.salon)).length;
+  $("#nb-total").textContent = v ? pluriel(n, "personne est là en ce moment", "personnes sont là en ce moment") : "Les portes s’ouvrent aux membres vérifiés";
+  $("#portes").innerHTML = l.map(s => { const g = dans(s.id), h = volet(g.length);
+    return `<button type="button" class="porte" data-salon="${s.id}" ${v ? "" : "disabled"} aria-label="${esc(s.nom)}${v ? ", " + pluriel(g.length, "présent", "présents") : ", porte fermée"}"><span class="baie">${v ? `<span class="gens-porte">${g.slice(0, 5).map(x => `<span class="gus ${x.m}"></span>`).join("")}</span>` : ""}<span class="volet" data-h="${h}" style="height:${v && !ouvrirPortes ? h : 100}%"></span>${v ? `<span class="compte">${g.length}</span>` : ""}</span><span class="nom"><span class="long">${esc(s.nom)}</span><span class="court">${esc(s.court || s.nom)}</span></span></button>` }).join("");
+  if (ouvrirPortes) { $("#portes").getBoundingClientRect(); $$("#portes .volet").forEach(e => e.style.height = e.dataset.h + "%") }
 };
 $("#portes").onclick = e => { const b = e.target.closest("[data-salon]"); if (b) { entrer(b.dataset.salon); location.hash = "salons" } };
 
@@ -59,35 +62,90 @@ const VUES = {
   oubli: () => `<form data-f="oubli"><h2>Nouveau mot de passe</h2><p>Nous vous enverrons un lien pour en choisir un autre.</p>
     <label>Adresse e-mail<input value="noctambule@exemple.fr" readonly></label>
     <button class="btn">Envoyer le lien</button><button type="button" class="lien" data-acces="connexion">Revenir à la connexion</button></form>`,
-  invitation: () => `<form data-f="invitation"><h2>Rejoindre la bêta</h2>
-    <label>Code d’invitation<input value="CAS-9WLD-H6" readonly></label>
+  invitation: () => ETAPES[etape](),
+};
+const tete = t => `<p class="aide">Étape ${etape} sur 3</p><h2>${t}</h2>`;
+const retour = '<button type="button" class="lien" data-retour="1">Revenir à l’étape précédente</button>';
+const ETAPES = {
+  1: () => `<form data-f="compte">${tete("Votre compte")}
+    <label>Code d’invitation à la bêta<input value="CAS-9WLD-H6" readonly></label>
     <label>Pseudonyme<input id="i-pseudo" maxlength="24" value="Noctambule" required autocomplete="off"><small>Seul nom visible. Évitez votre vrai nom.</small></label>
     <div class="deux"><label>Profession<select id="i-metier">${Object.entries(METIERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
     <label>Département<select id="i-dep"><option value="">Facultatif</option><option>Hérault</option><option>Moselle</option><option>Nord</option><option>Vosges</option></select></label></div>
     <label class="coche"><input type="checkbox" id="i-voir">Afficher mon département. Masqué par défaut, et toujours caché quand je suis « De garde ».</label>
     <label class="coche"><input type="checkbox" required>J’accepte la charte : aucune donnée de patient, aucune information opérationnelle, du respect.</label>
-    <button class="btn">Créer mon compte</button>
-    <p class="aide">La profession est déclarative, elle n’est pas vérifiée.</p></form>`,
-  verif: () => `<form data-f="connexion"><h2>Vérifiez votre boîte mail</h2><p>Un lien de confirmation vient de partir. Votre adresse ne sera jamais visible des autres membres.</p><button class="btn">Simuler le clic sur le lien</button></form>`,
+    <button class="btn">Continuer</button></form>`,
+  2: () => `<form data-f="methode">${tete("Montrez-nous que vous êtes du métier")}
+    <p>L’inscription seule n’ouvre pas les salons. Choisissez une preuve, un modérateur validera.</p>
+    ${[["mail", "Mon e-mail professionnel de SDIS", "Le plus rapide. Adresse individuelle uniquement."], ["carte", "Ma carte professionnelle", "Si vous n’avez pas d’e-mail de SDIS. Photo effacée dès la décision."], ["parrain", "Un collègue me parraine", "Un membre vérifié vous remet un code."]].map(([k, a, b]) => `<label class="choix"><input type="radio" name="methode" value="${k}" ${demande.methode === k ? "checked" : ""}><span>${a}<small>${b}</small></span></label>`).join("")}
+    <button class="btn">Continuer</button>${retour}</form>`,
+  3: () => ({
+    mail: () => `<form data-f="mail">${tete("Votre e-mail de SDIS")}
+      <label>Adresse institutionnelle<input value="prenom.nom@sdis-a.example" readonly><small>Elle sert une seule fois. Nous ne gardons que le domaine et une empreinte, pour éviter les doublons.</small></label>
+      ${codeEnvoye ? '<label>Code reçu par e-mail<input value="482 913" readonly><small>Valable 15 minutes.</small></label><button class="btn">Envoyer ma demande</button>' : '<button class="btn">Recevoir un code</button>'}${retour}
+      <p class="aide">Les boîtes partagées (contact@, secretariat@) ne sont pas acceptées.</p></form>`,
+    carte: () => `<form data-f="carte">${tete("Votre carte professionnelle")}
+      <p>Laissez visibles votre photo, votre nom, votre profession et votre SDIS. <b>Cachez le reste, matricule compris.</b></p>
+      ${carteJointe ? carte() : '<button type="button" class="depot" data-joindre="1">Joindre une carte d’exemple<small>Simulation, aucun fichier réel n’est demandé</small></button>'}
+      <p class="aide">Seuls les modérateurs habilités la voient. Elle est effacée dès la décision, et au plus tard après 7 jours.</p>
+      <button class="btn" ${carteJointe ? "" : "disabled"}>Envoyer ma demande</button>${retour}</form>`,
+    parrain: () => `<form data-f="parrain">${tete("Votre code de parrainage")}
+      <label>Code remis par votre collègue<input value="PAR-6HXM-T4" readonly><small>Il sert une seule fois et expire après 7 jours.</small></label>
+      <p class="aide">Votre parrain atteste vous connaître. Un modérateur, autre que lui, prend ensuite la décision.</p>
+      <button class="btn">Envoyer ma demande</button>${retour}</form>`,
+  })[demande.methode](),
 };
+/* Carte entièrement inventée, sans logo ni modèle officiel */
+const carte = () => `<div class="carte" role="img" aria-label="Carte d’exemple fictive"><span class="gus med"></span><div><b>EXEMPLE FICTIF</b><span>Nom : Camille Exemple</span><span>Médecin, SDIS A</span><span>Matricule : <i></i></span></div></div>`;
 const dessinerAcces = () => {
   $("#acces").innerHTML = VUES[acces]();
-  $$(".onglets button").forEach(b => b.setAttribute("aria-selected", b.dataset.acces === (acces === "invitation" || acces === "verif" ? "invitation" : "connexion")));
+  $$(".onglets button").forEach(b => b.setAttribute("aria-selected", b.dataset.acces === (acces === "invitation" ? "invitation" : "connexion")));
 };
-$(".acces").onclick = e => { const b = e.target.closest("[data-acces]"); if (b) { acces = b.dataset.acces; dessinerAcces() } };
+$(".acces").onclick = e => {
+  const b = e.target.closest("[data-acces],[data-retour],[data-joindre]"); if (!b) return;
+  if (b.dataset.acces) { acces = b.dataset.acces; etape = 1 }
+  if (b.dataset.retour) { etape--; codeEnvoye = carteJointe = false }
+  if (b.dataset.joindre) carteJointe = true;
+  dessinerAcces();
+};
+const changerSession = v => { session = v; $("#vu").value = v; if (v !== "verifie") { clearTimeout(parole); clearTimeout(prochain) } };
+const deposer = plus => {
+  const i = DEMANDES.findIndex(d => d.moi); if (i >= 0) DEMANDES.splice(i, 1);
+  DEMANDES.unshift({ id: Date.now(), p: moi.p, m: moi.m, methode: demande.methode, t: "à l’instant", moi: true, ...plus });
+  etape = 1; codeEnvoye = carteJointe = false; acces = "connexion"; changerSession("attente"); dessinerAcces(); location.hash = "salons";
+};
 $("#acces").onsubmit = e => {
   e.preventDefault(); const f = e.target.dataset.f;
-  if (f === "connexion") { acces = "connexion"; location.hash = "salons" }
+  if (f === "connexion") { changerSession("verifie"); dessinerFacade(true); $("#acces .btn").disabled = true; if (innerWidth <= 860) $("#e-accueil").scrollTo({ top: 0 }); setTimeout(() => { dessinerAcces(); if (session === "verifie" && ecran === "accueil") location.hash = "salons" }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1100) }
   if (f === "oubli") { acces = "connexion"; dessinerAcces(); dire("Lien envoyé (simulation)") }
-  if (f === "invitation") {
+  if (f === "compte") {
     const p = $("#i-pseudo").value.trim();
     if (!p) return;
-    if (GENS.some(g => !g.moi && g.p.toLowerCase() === p.toLowerCase())) return dire("Ce pseudonyme est déjà pris, essayez-en un autre.");
+    if ([...GENS.filter(g => !g.moi), ...MEMBRES.slice(1), ...DEMANDES.filter(d => !d.moi)].some(g => g.p.toLowerCase() === p.toLowerCase())) return dire("Ce pseudonyme est déjà pris, essayez-en un autre.");
     connus.delete(moi.p); for (const l of Object.values(MESSAGES)) for (const m of l) if (m.p === moi.p) m.p = p;
     MEMBRES[0].p = p; moi.p = p; moi.m = MEMBRES[0].m = $("#i-metier").value; moi.dep = $("#i-voir").checked ? $("#i-dep").value : ""; connus.set(p, moi);
-    acces = "verif"; dessinerAcces();
+    etape = 2; dessinerAcces();
   }
+  if (f === "methode") { demande.methode = new FormData(e.target).get("methode"); etape = 3; dessinerAcces() }
+  if (f === "mail") { if (!codeEnvoye) { codeEnvoye = true; dessinerAcces(); dire("Code envoyé (simulation)") } else deposer({ domaine: "sdis-a.example" }) }
+  if (f === "carte" && carteJointe) deposer({});
+  if (f === "parrain") deposer({ parrain: "Galénique" });
 };
+
+/* ---------- Accès fermé : rien des salons n'est affiché ---------- */
+const VERROUS = {
+  visiteur: () => ["Cet espace est privé", "Connectez-vous, ou demandez l’accès si vous êtes personnel de santé d’un service d’incendie et de secours.", '<a class="btn" href="#accueil">Aller à la connexion</a>', 100],
+  attente: () => { const d = DEMANDES.find(d => d.moi) || { methode: "mail" };
+    return ["Votre demande est en cours d’examen", "Un modérateur vérifie votre demande. Vous recevrez un e-mail dès sa décision. D’ici là, les salons restent fermés.", `<ol class="suivi"><li class="fait">Compte créé</li><li class="fait">Preuve reçue : ${METHODES[d.methode].toLowerCase()}</li><li>${d.complement ? "Complément demandé : " + esc(d.complement) : "Décision du modérateur"}</li></ol><div class="btns"><button class="btn2" type="button" data-v="moderer">Voir côté modérateur (maquette)</button><button class="lien" type="button" data-v="annuler">Annuler et effacer mes données</button></div>`, 84] },
+  suspendu: () => ["Votre accès est suspendu", "Motif : propos déplacés. Fin de la suspension : dans 24 heures. Vous ne pouvez ni lire ni écrire d’ici là.", '<p class="aide">Une question ? Écrivez à contact@sssm.fr.</p>', 100],
+  banni: () => ["Votre accès est fermé", "Votre compte a été banni pour non-respect de la charte. Vous ne pouvez plus lire les salons.", '<p class="aide">Pour contester cette décision, écrivez à contact@sssm.fr.</p>', 100],
+};
+const dessinerVerrou = () => { const [t, x, suite, h] = (VERROUS[session] || VERROUS.visiteur)();
+  $("#e-verrou").innerHTML = `<div><div class="baie"><span class="volet" style="height:${h}%"></span></div><h2>${t}</h2><p>${x}</p>${suite}</div>` };
+$("#e-verrou").onclick = e => { const v = e.target.closest("[data-v]")?.dataset.v;
+  if (v === "moderer") { if (!DEMANDES.some(d => d.moi)) DEMANDES.unshift({ id: Date.now(), p: moi.p, m: moi.m, methode: "mail", domaine: "sdis-a.example", t: "à l’instant", moi: true }); rubrique = "demandes"; location.hash = "admin" }
+  if (v === "annuler") { const i = DEMANDES.findIndex(d => d.moi); if (i >= 0) DEMANDES.splice(i, 1); changerSession("visiteur"); location.hash = "accueil"; dire("Demande annulée, données effacées") } };
+$("#vu").onchange = e => { changerSession(e.target.value); acces = "connexion"; etape = 1; dessinerAcces(); router() };
 
 /* ---------- Salons ---------- */
 const dessinerSalons = () => {
@@ -96,15 +154,15 @@ const dessinerSalons = () => {
     <span class="mini" aria-hidden="true"><span class="gens-porte">${g.slice(0, 3).map(x => `<span class="gus ${x.m}"></span>`).join("")}</span><span class="volet" style="height:${n ? Math.max(8, 38 - n * 4) : 100}%"></span></span>
     <span><span class="n">${esc(s.nom)}</span><br><span class="doux">${n ? `<b>${n}</b> ${n > 1 ? "présents" : "présent"}` : "Personne pour l’instant"}</span></span>
     ${s.nonlus ? `<span class="pastille" aria-label="${s.nonlus} non lus">${s.nonlus}</span>` : ""}</button>` }).join("");
-  $("#moi").innerHTML = `<div class="qui">${avatar(moi)}<span>${esc(moi.p)}<br><span class="doux">${METIERS[moi.m]}</span></span></div>
+  $("#moi").innerHTML = `<div class="qui">${avatar(moi)}<span>${esc(moi.p)}${badge}<br><span class="doux">${METIERS[moi.m]}</span></span><button type="button" class="btn2 petit" data-parrainer="1">Parrainer</button></div>
     <div class="statuts" role="group" aria-label="Mon statut">${Object.entries(STATUTS).map(([k, v]) => `<button type="button" class="${k}" data-statut="${k}" aria-pressed="${k === moi.s}"><span class="pt"></span>${v}</button>`).join("")}</div>
     ${moi.s === "garde" ? '<p class="doux">Seul « De garde » est affiché. Ni lieu, ni horaire, ni équipe.</p>' : ""}`;
 };
 const metier = g => METIERS[g.m] + (g.dep && g.s !== "garde" ? `, ${esc(g.dep)}` : "");
 const dessinerGens = () => {
-  const l = dans(ici), autres = GENS.filter(g => g.salon !== ici && !bloques.has(g.p) && salon(g.salon)?.actif);
-  $("#gens").innerHTML = `<h3>${l.length ? `${l.length} dans ce salon` : "Personne dans ce salon"}</h3>` + l.map(g => `<button type="button" class="pers ${g.m} ${g.s}" data-fiche="${esc(g.p)}">${avatar(g)}<span><b>${esc(g.p)}${g.moi ? " (vous)" : ""}</b><span class="metier">${metier(g)}</span>${g.s === "dispo" ? "" : `<span class="doux">, ${STATUTS[g.s].toLowerCase()}</span>`}</span></button>`).join("") +
-    `<h3>${autres.length} ailleurs dans La Caserne</h3>` + autres.map(g => `<button type="button" class="pers loin ${g.m}" data-fiche="${esc(g.p)}">${avatar(g)}<span><b>${esc(g.p)}</b><span class="doux">${esc(salon(g.salon).nom)}</span></span></button>`).join("");
+  const l = dans(ici), autres = dedans().filter(g => g.salon !== ici && !bloques.has(g.p) && salon(g.salon)?.actif);
+  $("#gens").innerHTML = `<h3>${l.length ? `${l.length} dans ce salon` : "Personne dans ce salon"}</h3>` + l.map(g => `<button type="button" class="pers ${g.m} ${g.s}" data-fiche="${esc(g.p)}">${avatar(g)}<span><b>${esc(g.p)}${badge}${g.moi ? " (vous)" : ""}</b><span class="metier">${metier(g)}</span>${g.s === "dispo" ? "" : `<span class="doux">, ${STATUTS[g.s].toLowerCase()}</span>`}</span></button>`).join("") +
+    `<h3>${autres.length} ailleurs dans La Caserne</h3>` + autres.map(g => `<button type="button" class="pers loin ${g.m}" data-fiche="${esc(g.p)}">${avatar(g)}<span><b>${esc(g.p)}${badge}</b><span class="doux">${esc(salon(g.salon).nom)}</span></span></button>`).join("");
   $("#nb-ici").textContent = l.length;
 };
 const dessinerTete = () => {
@@ -119,7 +177,7 @@ const htmlMsg = (m, i, l) => {
   const g = qui(m.p), av = l[i - 1], suite = av && av.p === m.p && !av.suppr && !m.r && m.r !== 0 && m.h - av.h < 300000, c = m.r != null ? l[m.r] : null;
   return `<div class="msg ${g.m}${suite ? " suite" : ""}${g.moi ? " perso" : ""}" data-i="${i}">
     ${avatar(g, "button", `type="button" data-fiche="${esc(m.p)}" aria-label="Profil de ${esc(m.p)}"`)}
-    <div class="ent"><button type="button" class="pseudo" data-fiche="${esc(m.p)}">${esc(m.p)}</button><span class="doux">${METIERS[g.m]}</span><time>${heure(m.h)}</time></div>
+    <div class="ent"><button type="button" class="pseudo" data-fiche="${esc(m.p)}">${esc(m.p)}</button>${badge}<span class="doux">${METIERS[g.m]}</span><time>${heure(m.h)}</time></div>
     <div class="corps">${c && !bloques.has(c.p) ? `<button type="button" class="citation" data-vers="${m.r}"><b>${esc(c.p)}</b> ${esc(c.x)}</button>` : ""}<span class="txt${seulsSmileys(m.x) ? " gros" : ""}">${esc(m.x).replace(/\n/g, "<br>")}</span></div>
     <div class="actions"><button type="button" data-rep="${i}">Répondre</button>${g.moi ? `<button type="button" data-suppr="${i}">Supprimer</button>` : `<button type="button" data-sig="${i}">Signaler</button>`}</div></div>`;
 };
@@ -176,13 +234,13 @@ const planifier = d => { clearTimeout(prochain); prochain = setTimeout(() => { c
 
 /* Fiche, blocage, signalement */
 const fiche = p => { const g = qui(p);
-  ouvrir(`<div class="fiche ${g.m}">${avatar(g)}<div><h2>${esc(g.p)}</h2><p>${metier(g)}</p></div></div><p class="doux">${STATUTS[g.s]}. Profession déclarée, non vérifiée.</p>
+  ouvrir(`<div class="fiche ${g.m}">${avatar(g)}<div><h2>${esc(g.p)}${badge}</h2><p>${metier(g)}</p></div></div><p class="doux">${STATUTS[g.s]}. Membre vérifié : un modérateur a contrôlé son appartenance.</p>
   <div class="btns">${g.moi ? "" : `<button class="btn2" type="button" data-bloquer="${esc(p)}">Bloquer</button>`}<button class="btn2" type="button" data-fermer>Fermer</button></div>`) };
 const signaler = i => { const m = MESSAGES[ici][i];
   ouvrir(`<form id="f-sig"><h2>Signaler ce message</h2><p class="extrait">${esc(m.x)}</p>${["Patient identifiable", "Information opérationnelle", "Propos déplacés", "Publicité ou spam"].map((t, k) => `<label class="coche"><input type="radio" name="motif" value="${t}" ${k ? "" : "checked"}>${t}</label>`).join("")}<div class="btns"><button class="btn">Envoyer aux modérateurs</button><button class="btn2" type="button" data-fermer>Annuler</button></div></form>`);
   $("#f-sig").onsubmit = e => { e.preventDefault(); SIGNALEMENTS.unshift({ id: Date.now(), p: m.p, salon: salon(ici).nom, x: m.x, motif: new FormData(e.target).get("motif"), par: moi.p, t: "à l’instant", m }); dlg.close(); dessinerAdmin(); dire("Signalement envoyé aux modérateurs") } };
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-fiche],[data-bloquer],[data-sig],[data-rep],[data-suppr],[data-vers],[data-statut],#liste-salons [data-salon],#fil [data-salon],[data-annule]");
+  const b = e.target.closest("[data-fiche],[data-bloquer],[data-sig],[data-rep],[data-suppr],[data-vers],[data-statut],[data-parrainer],#liste-salons [data-salon],#fil [data-salon],[data-annule]");
   if (!b) { const m = e.target.closest(".msg"); if (m) { const o = m.classList.contains("ouvert"); $$(".msg.ouvert").forEach(x => x.classList.remove("ouvert")); m.classList.toggle("ouvert", !o) } return }
   const d = b.dataset;
   if (d.fiche) fiche(d.fiche);
@@ -190,6 +248,8 @@ document.addEventListener("click", e => {
   else if (d.sig) signaler(+d.sig);
   else if (d.rep) { reponseA = +d.rep; const m = MESSAGES[ici][reponseA]; $("#cite").innerHTML = `<span>Réponse à <b>${esc(m.p)}</b> : ${esc(m.x)}</span><button type="button" class="lien" data-annule="1">Annuler</button>`; $("#cite").hidden = false; texte.focus() }
   else if (d.annule) annulerReponse();
+  else if (d.parrainer) { ouvrir(`<form id="f-par"><h2>Parrainer un collègue</h2><p>Votre parrainage ouvre une demande. Un modérateur prend la décision finale.</p><label class="coche"><input type="checkbox" required>Je connais personnellement cette personne, et j’atteste qu’elle est personnel de santé d’un service d’incendie et de secours.</label><div class="btns"><button class="btn">Créer le code</button><button class="btn2" type="button" data-fermer>Annuler</button></div></form>`);
+    $("#f-par").onsubmit = e => { e.preventDefault(); ouvrir(`<h2>Code de parrainage</h2><p class="extrait"><code>PAR-${hasard(4)}-${hasard(2)}</code></p><p>À remettre en main propre. Il sert une seule fois et expire après 7 jours. Trois parrainages au maximum en même temps.</p><div class="btns"><button class="btn2" type="button" data-fermer>Fermer</button></div>`) } }
   else if (d.suppr) { MESSAGES[ici][+d.suppr].suppr = true; dessinerFil(false); dire("Message supprimé") }
   else if (d.vers) { const c = fil.querySelector(`[data-i="${d.vers}"]`); c?.scrollIntoView({ block: "center" }) }
   else if (d.statut) { moi.s = d.statut; dessinerSalons(); dessinerGens(); dessinerFil(false) }
@@ -197,23 +257,31 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- Administration ---------- */
-const RUBRIQUES = { apercu: "Vue d’ensemble", signalements: "Signalements", membres: "Membres", invitations: "Invitations", salons: "Salons", reglages: "Réglages" };
+const hasard = n => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
+const RUBRIQUES = { apercu: "Vue d’ensemble", demandes: "Demandes d’accès", signalements: "Signalements", membres: "Membres", domaines: "Domaines approuvés", invitations: "Invitations", salons: "Salons", reglages: "Réglages" };
 const noter = x => JOURNAL.unshift({ t: heure(new Date()), x: `${moi.p} ${x}` });
 const htmlSig = s => `<div class="rang"><div class="g"><b>${esc(s.p)}</b> <span class="doux">dans ${esc(s.salon)}, ${esc(s.t)}</span><p class="extrait">${esc(s.x)}</p><span class="etat mal">${esc(s.motif)}</span> <span class="doux">signalé par ${esc(s.par)}</span></div>
   <div class="btns"><button class="btn" type="button" data-a="retirer" data-id="${s.id}">Supprimer le message</button><button class="btn2" type="button" data-a="suspendre" data-p="${esc(s.p)}">Suspendre</button><button class="btn2" type="button" data-a="classer" data-id="${s.id}">Classer sans suite</button></div></div>`;
+const preuve = d => ({ mail: `Code confirmé sur <b>${esc(d.domaine)}</b>, domaine approuvé, boîte individuelle.`, carte: "Photo de carte jointe, à contrôler.", parrain: `Code remis par <b>${esc(d.parrain)}</b>, membre vérifié, qui atteste connaître la personne.` })[d.methode];
+const htmlDem = d => `<div class="rang ${d.m}">${avatar({ ...d, s: "absent" })}<div class="g"><b>${esc(d.p)}</b> <span class="doux">${METIERS[d.m]}, ${esc(d.t)}</span><br><span class="etat">${METHODES[d.methode]}</span><br><span class="doux">${preuve(d)}</span>${d.complement ? `<br><span class="etat mal">Complément demandé : ${esc(d.complement)}</span>` : ""}</div>
+  <div class="btns"><button class="btn" type="button" data-a="${d.methode === "carte" ? "carte" : "valider"}" data-id="${d.id}">${d.methode === "carte" ? "Contrôler la carte" : "Valider"}</button><button class="btn2" type="button" data-a="complement" data-id="${d.id}">Demander un complément</button><button class="btn2" type="button" data-a="refuser" data-id="${d.id}">Refuser</button></div></div>`;
 const PAGES = {
+  demandes: () => `<h2>Demandes d’accès</h2><p class="doux">Aucun salon n’est visible avant validation. Une preuve est effacée dès la décision, et au plus tard après 7 jours.</p><div style="margin-top:18px">${DEMANDES.map(htmlDem).join("") || "<h3>Tout est traité</h3><p>Aucune demande en attente.</p>"}</div>`,
+  domaines: () => `<h2>Domaines approuvés</h2><p class="doux">Seules les adresses individuelles de ces domaines peuvent servir de preuve. Correspondance exacte, sans sous-domaine.</p>
+    <form id="f-dom" class="ajout"><label for="d-nom">Ajouter un domaine</label><input id="d-nom" placeholder="sdis-d.example" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn">Approuver</button></form>
+    ${DOMAINES.map((d, i) => `<div class="rang"><div class="g"><code>${esc(d)}</code></div><button class="btn2" type="button" data-a="retirer-domaine" data-id="${i}">Retirer</button></div>`).join("")}`,
   apercu: () => { const max = Math.max(...HEURES), n = GENS.length;
     return `<h2>Vue d’ensemble</h2><p class="doux">Bêta fermée, chiffres fictifs.</p>
-    <div class="chiffres"><div><b>${n}</b>connectés maintenant</div><div><b>27</b>membres sur ${capacite}</div><div><b>312</b>messages en 24 h</div><div><b>${SIGNALEMENTS.length}</b>signalements à traiter</div></div>
+    <div class="chiffres"><div><b>${n}</b>connectés maintenant</div><div><b>27</b>membres sur ${capacite}</div><div><b>${DEMANDES.length}</b>demandes d’accès</div><div><b>${SIGNALEMENTS.length}</b>signalements à traiter</div></div>
     <h3>La Caserne vit surtout en soirée</h3><p class="doux">Personnes connectées par heure, hier</p>
     <div class="barres" role="img" aria-label="Fréquentation par heure, maximum ${max} personnes à 21 h">${HEURES.map((v, h) => `<div class="${v === max ? "pic" : ""}" title="${h} h : ${v}">${v === max ? `<em>${v}</em>` : ""}<i style="height:${v / max * 78}%"></i><span>${h % 6 ? "" : h + " h"}</span></div>`).join("")}</div>
-    ${SIGNALEMENTS.length ? `<h3>À traiter en premier</h3>${htmlSig(SIGNALEMENTS[0])}` : ""}
+    ${SIGNALEMENTS.length || DEMANDES.length ? `<h3>À traiter en premier</h3>${SIGNALEMENTS.length ? htmlSig(SIGNALEMENTS[0]) : ""}${DEMANDES.length ? htmlDem(DEMANDES[0]) : ""}` : ""}
     <h3>Journal de modération</h3>${JOURNAL.map(j => `<div class="rang"><span class="doux" style="width:52px">${esc(j.t)}</span><span class="g">${esc(j.x)}</span></div>`).join("")}` },
   signalements: () => `<h2>Signalements</h2><p class="doux">Un message signalé est mis de côté jusqu’à la décision, même après ${conservation}.</p>${SIGNALEMENTS.map(htmlSig).join("") || '<h3>Tout est traité</h3><p>Aucun signalement en attente.</p>'}`,
-  membres: () => `<h2>Membres</h2><p class="doux">Extrait de la liste. Les adresses e-mail n’apparaissent pas ici.</p>${MEMBRES.map((m, i) => `<div class="rang ${m.m}">${avatar({ ...m, s: m.vu === "En ligne" ? "dispo" : "absent" })}<div class="g"><b>${esc(m.p)}</b><br><span class="doux">${METIERS[m.m]}, ${esc(m.vu.toLowerCase())}</span></div><span class="etat ${m.etat === "Actif" ? "bien" : "mal"}">${m.etat}</span>
+  membres: () => `<h2>Membres</h2><p class="doux">Extrait de la liste. Ni nom réel, ni e-mail, ni justificatif n’apparaissent ici.</p>${DEMANDES.map(d => `<div class="rang ${d.m}">${avatar({ ...d, s: "absent" })}<div class="g"><b>${esc(d.p)}</b><br><span class="doux">${METIERS[d.m]}, demande ${esc(d.t)}</span></div><span class="etat">En attente</span><button class="btn2" type="button" data-a="voir-demandes">Voir la demande</button></div>`).join("")}${MEMBRES.map((m, i) => `<div class="rang ${m.m}">${avatar({ ...m, s: m.vu === "En ligne" ? "dispo" : "absent" })}<div class="g"><b>${esc(m.p)}${m.etat === "Vérifié" ? badge : ""}</b><br><span class="doux">${METIERS[m.m]}, ${esc(m.vu.toLowerCase())}</span></div><span class="etat ${m.etat === "Vérifié" ? "bien" : "mal"}">${m.etat}</span>
     ${i ? `<select aria-label="Rôle de ${esc(m.p)}" data-role="${i}" style="width:150px">${["Membre", "Modérateur", "Administrateur"].map(r => `<option ${r === m.role ? "selected" : ""}>${r}</option>`).join("")}</select>
-    <div class="btns">${m.etat === "Actif" ? `<button class="btn2" type="button" data-a="suspendre" data-p="${esc(m.p)}">Suspendre</button>` : `<button class="btn2" type="button" data-a="retablir" data-p="${esc(m.p)}">Rétablir</button>`}${m.etat === "Banni" ? "" : `<button class="btn2" type="button" data-a="bannir" data-p="${esc(m.p)}">Bannir</button>`}</div>` : '<span class="doux">Vous, administrateur</span>'}</div>`).join("")}`,
-  invitations: () => `<h2>Invitations</h2><p class="doux">Un code sert une seule fois et expire après 14 jours. Contrôle prévu côté serveur.</p>
+    <div class="btns">${m.etat === "Vérifié" ? `<button class="btn2" type="button" data-a="suspendre" data-p="${esc(m.p)}">Suspendre</button>` : `<button class="btn2" type="button" data-a="retablir" data-p="${esc(m.p)}">Rétablir</button>`}${m.etat === "Banni" ? "" : `<button class="btn2" type="button" data-a="bannir" data-p="${esc(m.p)}">Bannir</button>`}</div>` : '<span class="doux">Vous, administrateur</span>'}</div>`).join("")}`,
+  invitations: () => `<h2>Invitations</h2><p class="doux">Un code permet de déposer une demande, pas d’entrer dans les salons. Il sert une seule fois et expire après 14 jours.</p>
     <div class="chiffres"><div><b>27</b>places prises</div><div><b>${Math.max(0, capacite - 27)}</b>places restantes</div></div><p style="margin:20px 0"><button class="btn" type="button" data-a="inviter">Créer une invitation</button></p>
     ${INVITATIONS.map((v, i) => `<div class="rang"><div class="g"><code>${v.code}</code><br><span class="doux">${v.pour}, créée le ${v.date}</span></div><span class="etat ${v.etat === "Utilisée" ? "bien" : v.etat === "En attente" ? "" : "mal"}">${v.etat}</span>${v.etat === "En attente" ? `<button class="btn2" type="button" data-a="revoquer" data-id="${i}">Révoquer</button>` : ""}</div>`).join("")}`,
   salons: () => `<h2>Salons</h2><p class="doux">Un salon fermé disparaît de l’accueil et de la liste. Son historique suit la durée de conservation.</p>${SALONS.map(s => `<div class="rang"><button type="button" class="inter" role="switch" aria-checked="${s.actif}" aria-label="${esc(s.nom)}" data-a="basculer" data-id="${s.id}" ${s.id === "cafe" ? "disabled" : ""}></button><div class="g"><b>${esc(s.nom)}</b><br><span class="doux">${s.id === "cafe" ? "Salon d’arrivée, toujours ouvert" : s.actif ? "Ouvert" : "Fermé"}</span></div><span class="doux">${pluriel(dans(s.id).length, "présent", "présents")}</span></div>`).join("")}`,
@@ -223,21 +291,44 @@ const PAGES = {
     <div class="reglage"><label for="r-freq">Limite d’envoi<br><small>Freine le spam sans gêner une vraie conversation.</small></label><select id="r-freq"><option>10 messages par minute</option><option>20 messages par minute</option></select></div>`,
 };
 const dessinerAdmin = () => {
-  $("#menu-admin").innerHTML = Object.entries(RUBRIQUES).map(([k, v]) => `<button type="button" data-r="${k}" ${k === rubrique ? 'aria-current="page"' : ""}>${v}${k === "signalements" && SIGNALEMENTS.length ? `<span class="pastille">${SIGNALEMENTS.length}</span>` : ""}</button>`).join("");
+  $("#menu-admin").innerHTML = Object.entries(RUBRIQUES).map(([k, v]) => `<button type="button" data-r="${k}" ${k === rubrique ? 'aria-current="page"' : ""}>${v}${{ signalements: SIGNALEMENTS, demandes: DEMANDES }[k]?.length ? `<span class="pastille">${(k === "demandes" ? DEMANDES : SIGNALEMENTS).length}</span>` : ""}</button>`).join("");
   $("#page-admin").innerHTML = PAGES[rubrique]();
 };
 $("#menu-admin").onclick = e => { const b = e.target.closest("[data-r]"); if (b) { rubrique = b.dataset.r; dessinerAdmin(); $("#page-admin").scrollTop = 0; $("#menu-admin [aria-current]").scrollIntoView({ block: "nearest", inline: "center" }) } };
 const etat = (p, v) => { const m = MEMBRES.find(x => x.p === p); if (m) m.etat = v; else MEMBRES.push({ p, m: qui(p).m, role: "Membre", etat: v, vu: "En ligne" }) };
 const sortir = p => { const i = GENS.findIndex(g => g.p === p && !g.moi); if (i >= 0) GENS.splice(i, 1) };
+const trancher = (d, oui, motif) => {
+  DEMANDES.splice(DEMANDES.indexOf(d), 1);
+  if (oui) { if (d.moi) changerSession("verifie"); else MEMBRES.splice(1, 0, { p: d.p, m: d.m, role: "Membre", etat: "Vérifié", vu: "Jamais connecté" }) }
+  else if (d.moi) changerSession("visiteur");
+  noter(`a ${oui ? "validé" : "refusé"} ${d.p} (${METHODES[d.methode].toLowerCase()}${motif ? ", " + motif.toLowerCase() : ""})`);
+  dire(oui ? `${d.p} est vérifié, preuve effacée` : `Demande refusée, données de ${d.p} effacées`);
+};
+$("#page-admin").onsubmit = e => {
+  e.preventDefault(); const d = $("#d-nom").value.trim().toLowerCase().replace(/^@/, "");
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d)) return dire("Saisissez un domaine complet, comme sdis-d.example");
+  if (WEBMAILS.includes(d)) return dire("Messagerie grand public : ce domaine ne prouve rien");
+  if (DOMAINES.includes(d)) return dire("Ce domaine est déjà approuvé");
+  DOMAINES.push(d); noter(`a approuvé le domaine ${d}`); dessinerAdmin(); dire("Domaine approuvé");
+};
 $("#page-admin").onclick = e => {
   const b = e.target.closest("[data-a]"); if (!b) return; const { a, id, p } = b.dataset;
   const otee = () => SIGNALEMENTS.splice(SIGNALEMENTS.findIndex(s => s.id === +id), 1)[0];
   if (a === "retirer") { const s = otee(); if (s.m) s.m.suppr = true; noter(`a supprimé un message (${s.motif.toLowerCase()})`); dire("Message supprimé") }
   if (a === "classer") { otee(); noter("a classé un signalement sans suite"); dire("Signalement classé") }
   if (a === "suspendre") { etat(p, "Suspendu"); sortir(p); noter(`a suspendu ${p}`); dire(`${p} est suspendu`) }
-  if (a === "retablir") { etat(p, "Actif"); noter(`a rétabli ${p}`); dire(`${p} est rétabli`) }
+  if (a === "retablir") { etat(p, "Vérifié"); noter(`a rétabli ${p}`); dire(`${p} est rétabli`) }
   if (a === "bannir") return ouvrir(`<h2>Bannir ${esc(p)} ?</h2><p>Ses sessions seront fermées, et son invitation ne pourra plus servir.</p><div class="btns"><button class="btn" type="button" id="b-ban">Bannir</button><button class="btn2" type="button" data-fermer>Annuler</button></div>`), $("#b-ban").onclick = () => { etat(p, "Banni"); sortir(p); noter(`a banni ${p}`); dlg.close(); dessinerAdmin(); tout(); dire(`${p} est banni`) };
-  if (a === "inviter") { const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", h = n => Array.from({ length: n }, () => c[Math.floor(Math.random() * c.length)]).join(""); INVITATIONS.unshift({ code: `CAS-${h(4)}-${h(2)}`, pour: "Sans groupe", etat: "En attente", date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }); noter("a créé une invitation"); dire("Invitation créée") }
+  if (a === "inviter") { INVITATIONS.unshift({ code: `CAS-${hasard(4)}-${hasard(2)}`, pour: "Sans groupe", etat: "En attente", date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }); noter("a créé une invitation"); dire("Invitation créée") }
+  if (a === "voir-demandes") rubrique = "demandes";
+  if (a === "retirer-domaine") { const [d] = DOMAINES.splice(+id, 1); noter(`a retiré le domaine ${d}`); dire("Domaine retiré") }
+  const dem = DEMANDES.find(d => d.id === +id);
+  if (a === "valider") trancher(dem, true);
+  if (a === "carte") { ouvrir(`<form id="f-carte"><h2>Contrôler la carte</h2>${carte()}${["La photo et le nom sont lisibles", "La profession est une profession de santé", "Le SDIS est identifié", "La carte paraît authentique et valide"].map(t => `<label class="coche"><input type="checkbox" required>${t}</label>`).join("")}<p class="aide">La consultation est inscrite au journal. La photo sera effacée dès votre décision.</p><div class="btns"><button class="btn">Valider</button><button class="btn2" type="button" data-fermer>Fermer</button></div></form>`); noter(`a consulté le justificatif de ${dem.p}`);
+    $("#f-carte").onsubmit = e => { e.preventDefault(); dlg.close(); trancher(dem, true); dessinerAdmin(); tout() } }
+  if (a === "complement" || a === "refuser") { const non = a === "refuser";
+    ouvrir(`<form id="f-dec"><h2>${non ? "Refuser la demande" : "Demander un complément"}</h2><p>${esc(dem.p)} recevra ce motif par e-mail.</p>${(non ? ["Appartenance non établie", "Profession hors du champ de La Caserne", "Demande en double"] : ["photo illisible", "profession à préciser", "autre preuve nécessaire"]).map((t, k) => `<label class="coche"><input type="radio" name="motif" value="${t}" ${k ? "" : "checked"}>${t[0].toUpperCase() + t.slice(1)}</label>`).join("")}<div class="btns"><button class="btn">${non ? "Refuser" : "Envoyer"}</button><button class="btn2" type="button" data-fermer>Annuler</button></div></form>`);
+    $("#f-dec").onsubmit = e => { e.preventDefault(); const motif = new FormData(e.target).get("motif"); dlg.close(); if (non) trancher(dem, false, motif); else { dem.complement = motif; noter(`a demandé un complément à ${dem.p}`); dire("Complément demandé") } dessinerAdmin() } }
   if (a === "revoquer") { INVITATIONS[+id].etat = "Révoquée"; noter("a révoqué une invitation"); dire("Invitation révoquée") }
   if (a === "basculer") { const s = salon(id); s.actif = !s.actif; if (!s.actif) { GENS.filter(g => g.salon === id).forEach(g => g.salon = "cafe"); if (ici === id) ici = "cafe" } noter(`a ${s.actif ? "ouvert" : "fermé"} le salon « ${s.nom} »`); dire(`${s.nom} : ${s.actif ? "ouvert" : "fermé, les présents rejoignent le café"}`) }
   dessinerAdmin(); tout();
@@ -252,12 +343,14 @@ $("#page-admin").onchange = e => {
 /* ---------- Navigation entre les trois écrans ---------- */
 const router = () => {
   const h = location.hash.slice(1); ecran = ["accueil", "salons", "admin"].includes(h) ? h : "accueil";
+  if (ecran === "salons" && session !== "verifie") ecran = "verrou";
   $$(".ecran").forEach(x => x.hidden = x.id !== "e-" + ecran);
-  $$(".demo nav a").forEach(a => a.toggleAttribute("aria-current", a.hash === "#" + ecran));
+  $$(".demo nav a").forEach(a => a.toggleAttribute("aria-current", a.hash === "#" + (ecran === "verrou" ? "salons" : ecran)));
   if (ecran === "accueil") dessinerFacade();
   if (ecran === "salons") { tout(); vue("chat"); planifier(3500) }
+  if (ecran === "verrou") dessinerVerrou();
   if (ecran === "admin") dessinerAdmin();
 };
 addEventListener("hashchange", router);
-boutonTheme(); dessinerAcces(); router();
+$("#vu").value = session; boutonTheme(); dessinerAcces(); router();
 }

@@ -109,15 +109,16 @@ const SIGNALEMENTS = [
   { id: 2, p: "Promo express", salon: "Le café du SSSM", x: "Formation à moitié prix, cliquez vite sur mon lien !", motif: "Publicité ou spam", par: "Pimprenelle", t: "il y a 1 h" },
 ];
 const MEMBRES = [
-  { p: "Noctambule", m: "med", role: "Administrateur", etat: "Actif", vu: "En ligne" },
-  { p: "Luciole", m: "inf", role: "Modérateur", etat: "Actif", vu: "En ligne" },
-  { p: "Première de cordée", m: "inf", role: "Modérateur", etat: "Actif", vu: "En ligne" },
-  { p: "Docteur Sirocco", m: "med", role: "Membre", etat: "Actif", vu: "En ligne" },
-  { p: "Galénique", m: "pha", role: "Membre", etat: "Actif", vu: "En ligne" },
-  { p: "Bucéphale", m: "vet", role: "Membre", etat: "Actif", vu: "En ligne" },
-  { p: "Tisane", m: "psy", role: "Membre", etat: "Actif", vu: "En ligne" },
-  { p: "Carabin masqué", m: "med", role: "Membre", etat: "Actif", vu: "Il y a 10 min" },
+  { p: "Noctambule", m: "med", role: "Administrateur", etat: "Vérifié", vu: "En ligne" },
+  { p: "Luciole", m: "inf", role: "Modérateur", etat: "Vérifié", vu: "En ligne" },
+  { p: "Première de cordée", m: "inf", role: "Modérateur", etat: "Vérifié", vu: "En ligne" },
+  { p: "Docteur Sirocco", m: "med", role: "Membre", etat: "Vérifié", vu: "En ligne" },
+  { p: "Galénique", m: "pha", role: "Membre", etat: "Vérifié", vu: "En ligne" },
+  { p: "Bucéphale", m: "vet", role: "Membre", etat: "Vérifié", vu: "En ligne" },
+  { p: "Tisane", m: "psy", role: "Membre", etat: "Vérifié", vu: "En ligne" },
+  { p: "Carabin masqué", m: "med", role: "Membre", etat: "Vérifié", vu: "Il y a 10 min" },
   { p: "Promo express", m: "inf", role: "Membre", etat: "Suspendu", vu: "Il y a 1 h" },
+  { p: "Faux gyrophare", m: "med", role: "Membre", etat: "Banni", vu: "Il y a 6 jours" },
 ];
 const INVITATIONS = [
   { code: "CAS-7K2M-Q9", pour: "Groupe A", etat: "Utilisée", date: "26 déc." },
@@ -129,6 +130,17 @@ const INVITATIONS = [
 const HEURES = [11, 9, 7, 5, 4, 4, 5, 7, 8, 7, 6, 7, 10, 9, 7, 6, 7, 9, 12, 16, 21, 24, 22, 17];
 const JOURNAL = [
   { t: "14:32", x: "Luciole a suspendu Promo express pour 24 h (spam)" },
+  { t: "13:50", x: "Luciole a validé Ricochet (e-mail institutionnel)" },
   { t: "11:05", x: "Noctambule a créé 5 invitations" },
   { t: "Hier", x: "Première de cordée a supprimé un message (information opérationnelle)" },
 ];
+
+/* Demandes d'accès. Domaines en .example : ils n'existent pas. */
+const METHODES = { mail: "E-mail institutionnel", carte: "Carte professionnelle", parrain: "Parrainage" };
+const DEMANDES = [
+  { id: 1, p: "Mésange", m: "inf", methode: "mail", domaine: "sdis-a.example", t: "il y a 20 min" },
+  { id: 2, p: "Contre-jour", m: "med", methode: "carte", t: "il y a 2 h" },
+  { id: 3, p: "Petit Prince", m: "pha", methode: "parrain", parrain: "Galénique", t: "il y a 5 h" },
+];
+const DOMAINES = ["sdis-a.example", "sdis-b.example", "sdis-c.example"];
+const WEBMAILS = ["gmail.com", "outlook.fr", "outlook.com", "hotmail.com", "hotmail.fr", "yahoo.fr", "yahoo.com", "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "laposte.net", "icloud.com", "proton.me", "protonmail.com"];

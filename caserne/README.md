@@ -15,9 +15,43 @@ Ouvrir `index.html`, ou lancer `python3 -m http.server` à la racine puis `/case
 - Communauté indépendante, sans lien officiel avec les SDIS.
 - Éditeur responsable, conservation légale et confidentialité à régler avant la bêta.
 
+## Accès privé (décidé le 28 décembre 2026)
+Réservé aux personnels de santé des services d'incendie et de secours. L'inscription n'ouvre aucun salon.
+
+| Statut | Son profil et sa demande | Salons, messages, présence | Écrire |
+| --- | --- | --- | --- |
+| `en_attente` | oui | non | non |
+| `verifie` | oui | oui | oui |
+| `suspendu` | oui, avec motif et date de fin | non | non |
+| `banni` | motif seulement | non | non |
+
+Règles à appliquer dans Supabase, jamais seulement dans la page :
+- Une fonction `est_membre_actif()` lit le statut **dans la table** à chaque requête, pas dans le jeton de session.
+  Toutes les politiques RLS des salons, messages, profils et de `realtime.messages` l'utilisent. Refus par défaut.
+- Seules des fonctions serveur changent un statut ou un rôle. Un membre ne peut pas modifier le sien.
+- Canaux temps réel privés uniquement (accès public désactivé). Ils ne portent que des identifiants opaques.
+- L'accueil public n'affiche aucun chiffre de présence.
+- Table `verifications` séparée des profils, lisible par les seuls modérateurs habilités (double authentification),
+  chaque consultation étant inscrite au journal.
+
+Preuves acceptées, avec décision d'un modérateur dans tous les cas :
+1. **E-mail institutionnel** : adresse individuelle, domaine approuvé en correspondance exacte, code à 6 chiffres
+   (les messageries d'entreprise ouvrent parfois les liens à la place du destinataire). On garde le domaine et une
+   empreinte HMAC de l'adresse. Cet e-mail prouve le rattachement au service, pas la profession de santé.
+2. **Carte professionnelle** : espace de stockage privé, adresse de lecture de courte durée. Effacée dès la décision, 7 jours au plus.
+3. **Parrainage** : code à usage unique, 7 jours, trois en cours au plus par parrain. Le parrain ne peut pas valider son filleul.
+   Attendre un délai (par exemple 30 jours) avant qu'un membre parrainé puisse parrainer.
+
+Après décision, on ne garde que : méthode, date, modérateur, résultat.
+**Matricule : non collecté**, et à masquer sur la carte. Nous n'avons aucun moyen de le contrôler, un collègue peut le connaître,
+et il relie un pseudonyme à une personne.
+
+Tests obligatoires avant la bêta : pour chaque statut, tenter lecture, écriture, abonnement temps réel et lecture d'une preuve
+directement par l'API, sans passer par la page.
+
 ## Bannissement : couper la lecture (à construire et à mesurer)
 Le canal temps réel ne transporte que l'identifiant du nouveau message, jamais son texte. Chaque client
-relit le texte dans la base, où la politique RLS vérifie à chaque lecture que le compte est actif.
+relit le texte dans la base, où la politique RLS vérifie à chaque lecture que le compte est vérifié et actif (même règle pour une suspension).
 Un banni connecté au canal ne reçoit donc aucun texte postérieur au bannissement.
 Ses sessions sont aussi révoquées. Contrepartie : une lecture de plus par message et par présent.
 Test prévu : bannir un compte connecté pendant un envoi continu, relever le dernier texte reçu, 20 essais.

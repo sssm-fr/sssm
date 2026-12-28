@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>La Caserne, maquette</title>
-<meta name="claude:search" content="Maquette cliquable de La Caserne, un salon de discussion en temps réel pour les personnels de santé des sapeurs-pompiers. Trois écrans : accueil et connexion avec une façade de caserne dont les portes s'ouvrent selon l'affluence, salons de discussion, tableau de bord administrateur. Modes clair et sombre, données fictives.">
+<meta name="claude:search" content="Maquette cliquable de La Caserne, un salon de discussion en temps réel pour les personnels de santé des sapeurs-pompiers. Espace privé : demande d'accès avec trois méthodes de vérification, salons de discussion réservés aux membres vérifiés, tableau de bord administrateur avec validation des demandes. Modes clair et sombre, données fictives.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="logo.webp">
 <link rel="stylesheet" href="caserne.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="vf" viewBox="0 0 20 20"><path fill="var(--verif)" d="M10 .8 17.6 3.6v5.6c0 4.8-3 8.3-7.6 10-4.6-1.7-7.6-5.2-7.6-10V3.6z"/><path fill="none" stroke="var(--verif-t)" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round" d="m6.200 9.900 2.700 2.700 5-5.300"/></symbol></svg>
 <header class="demo">
-  <span class="demo-note"><span>Maquette, </span>données fictives</span>
+  <span class="demo-note">Maquette, données fictives</span>
+  <select id="vu" aria-label="Voir la maquette en tant que"><option value="visiteur">Vu par : visiteur</option><option value="attente">Vu par : en attente</option><option value="verifie">Vu par : vérifié</option><option value="suspendu">Vu par : suspendu</option><option value="banni">Vu par : banni</option></select>
   <nav aria-label="Écrans de la maquette">
     <a href="#accueil">Accueil</a><a href="#salons">Salons</a><a href="#admin">Admin</a>
   </nav>
@@ -26,6 +28,7 @@
       <h1>La Caserne</h1>
       <p class="sous">Le lieu de rencontre des personnels de santé des <span class="insec">sapeurs-pompiers.</span></p>
       <p>De garde, d’astreinte ou simplement envie d’échanger ? Rejoignez vos collègues.</p>
+      <p class="prive">Espace privé, réservé aux personnels de santé des services d’incendie et de secours.</p>
     </div>
     <div class="batiment">
       <div class="toit"><b id="nb-total"></b></div>
@@ -36,7 +39,7 @@
   <section class="acces" aria-label="Accès">
     <div class="onglets" role="tablist">
       <button role="tab" type="button" data-acces="connexion">Se connecter</button>
-      <button role="tab" type="button" data-acces="invitation">J’ai une invitation</button>
+      <button role="tab" type="button" data-acces="invitation">Demander l’accès</button>
     </div>
     <div id="acces"></div>
     <p class="indep">La Caserne est une communauté indépendante, animée par SSSM.FR. Ce n’est pas un service des SDIS ni du ministère de l’Intérieur.</p>
@@ -72,6 +75,9 @@
     <button type="button" data-vue="gens">Présents <b id="nb-ici"></b></button>
   </nav>
 </main>
+
+<!-- Accès fermé : en attente, suspendu, banni ou non connecté -->
+<main id="e-verrou" class="ecran verrou" hidden></main>
 
 <!-- 3. Administration -->
 <main id="e-admin" class="ecran admin" hidden>
