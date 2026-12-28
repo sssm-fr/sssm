@@ -15,7 +15,7 @@ begin new.auteur_ref := coalesce(new.auteur_ref, new.auteur_id); new.par_ref := 
 create or replace function prive.garder_ref_journal() returns trigger language plpgsql set search_path = '' as $$ begin new.acteur_ref := coalesce(new.acteur_ref, new.acteur); return new; end $$;
 create or replace trigger garder_ref before insert or update on prive.signalements for each row execute function prive.garder_ref_signalement();
 create or replace trigger garder_ref before insert or update on prive.journal for each row execute function prive.garder_ref_journal();
-update prive.signalements set auteur_ref = coalesce(auteur_ref, auteur_id); update prive.journal set acteur_ref = acteur where acteur_ref is null and acteur is not null;
+update prive.signalements set auteur_ref = auteur_id where auteur_ref is null and auteur_id is not null; update prive.journal set acteur_ref = acteur where acteur_ref is null and acteur is not null;
 -- Supprimer son compte n'efface plus les signalements qui visent la personne
 alter table prive.signalements drop constraint if exists signalements_auteur_id_fkey;
 alter table prive.signalements add constraint signalements_auteur_id_fkey foreign key (auteur_id) references public.profils on delete set null;

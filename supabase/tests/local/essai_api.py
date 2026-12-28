@@ -1,0 +1,104 @@
+"""Scénario complet à travers un vrai PostgREST : mêmes rôles, mêmes jetons, même protection que Supabase.
+Appelle TOUTES les fonctions publiques et vérifie qu'aucune ne se heurte à la protection. Lancement : API=essai_api.py ./lancer.sh"""
+import base64, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+JETON, URL, BASE = os.environ["JETON"].encode(), f"http://127.0.0.1:{os.environ['PORT']}", os.environ["BASE"]
+bon = mauvais = 0; appelees = set(); heurts = []
+def sql(q): return subprocess.run(["psql", BASE, "-qAtX", "-v", "ON_ERROR_STOP=1", "-c", q], capture_output=True, text=True, check=True).stdout.strip()
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=")
+def jeton(qui, aal):
+    t = b64(b'{"alg":"HS256","typ":"JWT"}') + b"." + b64(json.dumps({"sub": qui, "role": "authenticated", "aal": aal, "exp": int(time.time()) + 600}).encode())
+    return (t + b"." + b64(hmac.new(JETON, t, hashlib.sha256).digest())).decode()
+def http(chemin, corps=None, qui=None, aal="aal2", methode="POST", role=None):
+    r = urllib.request.Request(URL + chemin, None if corps is None else json.dumps(corps).encode(), {"Content-Type": "application/json", "Prefer": "return=minimal"}, method=methode)
+    if qui: r.add_header("Authorization", "Bearer " + jeton(qui, aal))
+    try:
+        with urllib.request.urlopen(r, timeout=15) as x: s, t = x.status, x.read().decode()
+    except urllib.error.HTTPError as e: s, t = e.code, e.read().decode()
+    d = json.loads(t) if t else None
+    if isinstance(d, dict) and "requires a WHERE" in str(d.get("message")): heurts.append(chemin)
+    return s, d
+def rpc(nom, qui=None, aal="aal2", **c): appelees.add(nom); return http("/rpc/" + nom, c, qui, aal)
+def verifie(nom, ok, detail=""):
+    global bon, mauvais
+    if ok: bon += 1
+    else: mauvais += 1; print("ÉCHEC", nom, detail)
+for _ in range(100):
+    try: http("/", methode="GET"); break
+    except OSError: time.sleep(.1)
+def inscrire(pseudo, metier, code):
+    return sql(f"insert into auth.users (aud, role, email, raw_user_meta_data, email_confirmed_at) values ('authenticated','authenticated','{pseudo.lower()}@essai.invalid', jsonb_build_object('pseudo','{pseudo}','metier','{metier}','code','{code}','charte','oui'), now()) returning id")
+def invitation(): return sql("with c as (select prive.nouveau_code('CAS') c), i as (insert into prive.invitations (code_hash, genre, expire_le) select prive.hacher(c), 'invitation', now() + interval '1 day' from c returning 1) select c from c, i")
+admin = inscrire("Patronne", "medecin", sql("select prive.premiere_invitation()")); sql("select prive.nommer_premier_admin('Patronne')")
+
+# 0. La protection est bien là, et bien active
+sql("create function public.sonde_protection() returns void language sql volatile security definer as 'select 1'; notify pgrst, 'reload schema'")
+sql("create or replace function public.sonde_protection() returns void language plpgsql security definer set search_path = '' as $$ begin update prive.reglages set capacite = capacite; end $$")
+for _ in range(50):
+    r = http("/rpc/sonde_protection", {}, admin)
+    if r[0] != 404: break
+    time.sleep(.1)
+verifie("X0 protection active : UPDATE sans WHERE refusé", r[0] == 400 and r[1]["code"] == "21000", r); heurts.clear(); sql("drop function public.sonde_protection()")
+
+# 1. Le défaut signalé : Administration > Réglages
+lu = lambda c: sql(f"select {c} from prive.reglages")
+verifie("X1 réglages refusés sans double authentification", rpc("changer_reglages", admin, "aal1", p={"ouvert": True})[0] == 403 and lu("ouvert") == "f")
+r = rpc("changer_reglages", admin, p={"ouvert": True}); verifie("X2 ouvrir La Caserne", r[0] in (200, 204) and lu("ouvert") == "t", r)
+for cle, v, att in (("inscriptions_ouvertes", True, "t"), ("conservation_jours", 7, "7"), ("capacite", 25, "25"), ("messages_par_minute", 12, "12"), ("inscriptions_ouvertes", False, "f")):
+    r = rpc("changer_reglages", admin, p={cle: v}); verifie(f"X3 réglage {cle}", r[0] in (200, 204) and lu(cle) == att, r)
+verifie("X4 un réglage ne modifie pas les autres", lu("concat_ws(',', ouvert, capacite, conservation_jours, messages_par_minute)") == "t,25,7,12", lu("concat_ws(',', ouvert, capacite, conservation_jours, messages_par_minute)"))
+r = rpc("changer_reglages", admin, p={"capacite": 9999}); verifie("X5 valeur hors limites refusée", r[0] == 400 and r[1]["code"] == "23514" and lu("capacite") == "25", r)
+
+# 2. Toutes les autres fonctions, dans leur usage normal, avec les droits réels de chacun
+reussies = set()
+def ok(nom, qui=None, role=None, **c):
+    if role: appelees.add(nom); r = service("/rpc/" + nom, c)
+    else: r = rpc(nom, qui, **c)
+    verifie("X6 " + nom, r[0] in (200, 204), r)
+    if r[0] in (200, 204): reussies.add(nom)
+    return r[1]
+def service(chemin, corps):
+    t = b64(b'{"alg":"HS256","typ":"JWT"}') + b"." + b64(json.dumps({"role": "service_role", "exp": int(time.time()) + 600}).encode()); j = (t + b"." + b64(hmac.new(JETON, t, hashlib.sha256).digest())).decode()
+    r = urllib.request.Request(URL + chemin, json.dumps(corps).encode(), {"Content-Type": "application/json", "Authorization": "Bearer " + j})
+    try:
+        with urllib.request.urlopen(r, timeout=15) as x: s, t = x.status, x.read().decode()
+    except urllib.error.HTTPError as e: s, t = e.code, e.read().decode()
+    d = json.loads(t) if t else None
+    if isinstance(d, dict) and "requires a WHERE" in str(d.get("message")): heurts.append(chemin)
+    return s, d
+rpc("changer_reglages", admin, p={"inscriptions_ouvertes": True, "messages_par_minute": 60})
+ok("mon_compte", admin); ok("lire_reglages", admin); ok("apercu", admin); ok("statistiques", admin, p_jours=30); ok("export_partenaires", admin); ok("lister_journal", admin); ok("lister_domaines", admin)
+ok("approuver_domaine", admin, p_domaine="sdis-a.example"); ok("approuver_domaine", admin, p_domaine="sdis-b.example"); ok("retirer_domaine", admin, p_domaine="sdis-b.example")
+ok("creer_invitation", admin); ok("creer_invitation", admin); ok("lister_invitations", admin); ok("revoquer_invitation", admin, p_id=sql("select id from prive.invitations where utilise_le is null and genre = 'invitation' order by cree_le desc limit 1"))
+alice = inscrire("Alice", "infirmier", invitation())
+ok("serveur_creer_code", role=1, p_user=alice, p_domaine="sdis-a.example", p_empreinte="e1", p_nominatif=True, p_code="123456"); ok("confirmer_code", alice, p_code="123456")
+if sql(f"select statut from prive.comptes where id = '{alice}'") != "verifie": ok("decider_demande", admin, p_user=alice, p_accepter=True)
+bruno = inscrire("Bruno", "medecin", invitation()); sql(f"insert into storage.buckets (id, name) values ('justificatifs','justificatifs') on conflict do nothing; insert into storage.objects (bucket_id, name, owner_id) values ('justificatifs', '{bruno}/carte.jpg', '{bruno}')")
+ok("demander_par_carte", bruno, p_fichier=f"{bruno}/carte.jpg"); ok("lister_demandes", admin); ok("definir_habilitation", admin, p_user=admin, p_oui=True); ok("demander_complement", admin, p_user=bruno, p_texte="Photo floue")
+ok("ouvrir_justificatif", admin, p_user=bruno); ok("decider_demande", admin, p_user=bruno, p_accepter=True)
+f = service("/rpc/serveur_fichiers_a_effacer", {}); ok("serveur_fichiers_a_effacer", role=1); ok("serveur_fichiers_effaces", role=1, p_chemins=[f"{bruno}/carte.jpg"])
+c = ok("serveur_courriels_a_envoyer", role=1) or []; ok("serveur_courriel_envoye", role=1, p_id=(c[0]["id"] if c else 1))
+sql(f"update prive.comptes set verifie_le = now() - interval '60 days' where id = '{alice}'"); parrain = ok("creer_parrainage", alice, p_atteste=True)
+chloe = inscrire("Chloe", "infirmier", invitation()); ok("demander_par_parrainage", chloe, p_code=parrain); ok("decider_demande", admin, p_user=chloe, p_accepter=True)
+ok("lister_membres", admin); ok("definir_droits", admin, p_user=alice, p_moderateur=True, p_verificateur=False, p_administrateur=False)
+cafe = sql("select id from public.salons where code = 'cafe'"); autre = sql("select id from public.salons where code <> 'cafe' order by ordre limit 1")
+ok("lister_salons", admin); ok("ouvrir_salon", admin, p_id=autre, p_ouvert=True)
+for u in (admin, alice, bruno, chloe): ok("battre", u, p_salon=cafe)
+ok("definir_presence", bruno, p_presence=sql("select presence from public.profils limit 1")); ok("definir_departement", bruno, p_departement="57", p_visible=True); ok("presents", bruno); ok("presents_total"); ok("je_tape", bruno, p_salon=cafe)
+m = [ok("envoyer_message", bruno, p_salon=cafe, p_texte=f"essai {i}") for i in range(3)]; ids = sql("select string_agg(id::text, ',' order by id) from public.messages").split(",")
+ok("signaler", chloe, p_message=int(ids[0]), p_motif="spam"); ok("signaler", chloe, p_message=int(ids[1]), p_motif="spam"); ok("lister_signalements", alice); sg = sql("select string_agg(id::text, ',' order by id) from prive.signalements").split(",")
+if sql("select to_regprocedure('public.clore_preuve(bigint,text)') is not null") == "t":
+    ok("preserver_signalement", admin, p_signalement=int(sg[0]), p_finalite="propos", p_motif="incident d'essai", p_jours=30, p_voisins=2); ok("lister_preuves", admin); d = int(sql("select max(id) from prive.dossiers_preuves"))
+    ok("consulter_preuve", admin, p_id=d, p_motif="contrôle essai"); ok("prolonger_preuve", admin, p_id=d, p_jours=10, p_motif="contrôle essai"); ok("clore_preuve", admin, p_id=d, p_motif="contrôle essai")
+ok("traiter_signalement", alice, p_id=int(sg[0]), p_retirer=True); ok("traiter_signalement", alice, p_id=int(sg[1]), p_retirer=False); ok("supprimer_message", bruno, p_id=int(ids[2]))
+r = http("/blocages", {"bloque": bruno}, chloe); verifie("X7 bloquer un membre", r[0] == 201, r); r = http(f"/blocages?bloque=eq.{bruno}", None, chloe, methode="DELETE"); verifie("X8 débloquer un membre", r[0] == 204, r)
+ok("suspendre_membre", alice, p_user=chloe, p_heures=1, p_motif="essai"); ok("retablir_membre", alice, p_user=chloe); ok("bannir_membre", admin, p_user=chloe, p_motif="essai"); ok("quitter", bruno); ok("supprimer_mon_compte", bruno)
+verifie("X9 compte réellement supprimé", sql(f"select count(*) from auth.users where id = '{bruno}'") == "0")
+
+# 3. Fermeture d'urgence : la branche qui efface les présences et le total public
+ok("battre", alice, p_salon=cafe); sql("update prive.reglages set total_public = 7 where id"); verifie("X10 présents avant la fermeture", sql("select count(*) from prive.presences") != "0")
+r = rpc("changer_reglages", admin, p={"ouvert": False}); verifie("X11 fermeture d’urgence", r[0] in (200, 204), r); verifie("X12 présences et total effacés", sql("select (select count(*) from prive.presences) || coalesce((select total_public::text from prive.reglages), 'vide')") == "0vide")
+r = rpc("envoyer_message", alice, p_salon=cafe, p_texte="x"); verifie("X13 plus personne n’écrit", r[0] == 403, r); r = rpc("changer_reglages", admin, p={"ouvert": True}); verifie("X14 réouverture", r[0] in (200, 204) and lu("ouvert") == "t", r); reussies.add("changer_reglages")
+
+toutes = set(sql("select string_agg(distinct proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname = 'public' and prokind = 'f' and prorettype <> 'trigger'::regtype and prorettype <> 'event_trigger'::regtype").split(","))
+verifie(f"X15 les {len(toutes)} fonctions de l’API ont toutes réussi au moins une fois", toutes <= reussies, sorted(toutes - reussies)); verifie("X16 aucune ne se heurte à la protection", not heurts, heurts)
+print(f"API réelle : {bon} réussis, {mauvais} échecs, {len(toutes)} fonctions"); sys.exit(mauvais > 0)

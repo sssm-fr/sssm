@@ -8,6 +8,7 @@ $U "$B/initdb" -D "$D/d" -U chef -A trust -E UTF8 --locale=C.UTF-8 >/dev/null; $
 q() { psql -h "$D" -p "$P" -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 q -U chef -f "$R/tests/local/faux_supabase.sql"; for f in "$R"/migrations/*.sql; do q -U proprietaire -o /dev/null -f "$f"; done
 q -U proprietaire -c "create function realtime.annonce() returns trigger language plpgsql security definer as \$\$ begin if new.payload is not null then perform pg_notify('banc', json_build_object('topic', new.topic, 'event', new.event, 'payload', new.payload)::text); end if; return new; end \$\$; create trigger annonce after insert on realtime.messages for each row execute function realtime.annonce();"
+. "$R/tests/local/outils_api.sh"; q -U chef -c "alter role proprietaire set session_preload_libraries = 'safeupdate'" # même protection que l'API de Supabase
 [ -d "$I/node_modules" ] || (cd "$I" && npm i --no-audit --no-fund >/dev/null 2>&1)
 CAPTCHA=1 node "$I/serveur.mjs" "postgres://proprietaire@localhost:$P/postgres" 8787 "$(dirname "$R")" & S=$!; sleep 2
 python3 "$1"

@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (408 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (413 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -124,6 +124,10 @@ En cas d'incident, dans SQL Editor, sans nom ni adresse dans le motif :
 Une préservation dure 180 jours, prolongeables : `select prive.prolonger_preservation(1, 90, 'motif');`. Elle couvre aussi les signalements de la période.
 
 **Correctif n° 3, preuves** : `migrations/20261228190000_preuves.sql`, après le n° 2. Retour en arrière : `retour_preuves.sql`. Usage courant : Administration > Signalements > « Préserver la preuve », puis Administration > Preuves. Réservé aux administrateurs, avec double authentification ; un modérateur n'y a pas accès. Les messages non signalés ne peuvent pas être préservés.
+
+**Correctif n° 4, réglages** : `migrations/20261228200000_where_obligatoire.sql`, avant ou après les n° 2 et 3. L'API de Supabase charge `safeupdate`, qui refuse tout `UPDATE` ou `DELETE` sans `WHERE` (HTTP 400, code 21000), même dans une fonction. L'éditeur SQL ne la charge pas. Ne jamais désactiver cette protection : écrire la condition. `W1` à `W5` de `securite.sql` surveillent ce point.
+
+**Tests locaux** : `tests/local/lancer.sh` exécute les contrôles sous cette protection. `API=tests/local/essai_api.py tests/local/lancer.sh` appelle les 52 fonctions à travers un vrai PostgREST, avec les rôles, jetons et délais de Supabase.
 
 Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
 

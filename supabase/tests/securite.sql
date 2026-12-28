@@ -53,7 +53,7 @@ create function essai.inscrire(p text, p_code text, p_metier text default 'infir
 -- Vrai pour un compte créé par ces tests
 create function essai.a_nous(p uuid) returns boolean language sql stable as $$ select exists (select 1 from essai.v where val = p::text) $$;
 -- Point de départ connu. La durée de conservation réelle n'est pas touchée : l'entretien effacerait sinon de vrais messages.
-update prive.reglages set ouvert = false, inscriptions_ouvertes = false, capacite = 500, messages_par_minute = 10;
+update prive.reglages set ouvert = false, inscriptions_ouvertes = false, capacite = 500, messages_par_minute = 10 where id;
 insert into public.salons (code, nom, etat, ordre) values ('essai-ouvert', 'Salon d’essai ouvert', 'ouvert', 900), ('essai-ferme', 'Salon d’essai fermé', 'ferme', 901);
 insert into essai.v select case code when 'essai-ouvert' then 'cafe' else 'pharma' end, id::text from public.salons where code in ('essai-ouvert', 'essai-ferme');
 insert into essai.v select 'nsalons', count(*)::text from public.salons where etat = 'ouvert' and (ferme_le is null or ferme_le > now());
@@ -132,9 +132,9 @@ select essai.passe('B anonyme : total public', 'select presents_total()');
 
 -- C. S'accorder des droits soi-même
 select essai.comme('Alice', 'aal2');
-select essai.refuse('C1 lire les comptes', 'select * from prive.comptes', 'permission'); select essai.refuse('C2 se vérifier', $q$ update prive.comptes set statut = 'verifie' $q$, 'permission');
+select essai.refuse('C1 lire les comptes', 'select * from prive.comptes', 'permission'); select essai.refuse('C2 se vérifier', $q$ update prive.comptes set statut = 'verifie' where id = auth.uid() $q$, 'permission');
 select essai.refuse('C3 se nommer administrateur', $q$ select definir_droits(auth.uid(), true, true, true) $q$, 'refusé'); select essai.refuse('C4 valider sa demande', $q$ select decider_demande(auth.uid(), true) $q$, 'refusé');
-select essai.refuse('C5 modifier un profil', $q$ update public.profils set metier = 'medecin' $q$, 'permission'); select essai.refuse('C6 écrire directement un message', $q$ insert into public.messages (salon_id, auteur_id, texte) values (essai.v('cafe')::uuid, auth.uid(), 'x') $q$, 'permission');
+select essai.refuse('C5 modifier un profil', $q$ update public.profils set metier = 'medecin' where id = auth.uid() $q$, 'permission'); select essai.refuse('C6 écrire directement un message', $q$ insert into public.messages (salon_id, auteur_id, texte) values (essai.v('cafe')::uuid, auth.uid(), 'x') $q$, 'permission');
 select essai.refuse('C7 fonction serveur interdite', $q$ select serveur_creer_code(auth.uid(), 'sdis-a.example', 'h', true, '000000') $q$, 'permission'); select essai.refuse('C8 premier administrateur', $q$ select prive.nommer_premier_admin('Alice') $q$, 'permission');
 select essai.refuse('C9 émettre en temps réel', $q$ insert into realtime.messages (topic, extension, payload) values ('salon:' || essai.v('cafe'), 'broadcast', '{}') $q$);
 select essai.refuse('C10 lire les invitations', 'select * from prive.invitations', 'permission');
@@ -206,7 +206,7 @@ select essai.vaut('H1 membre vérifié : salons ouverts seulement', 'select coun
 select essai.vaut('H3 lire', 'select count(*) from public.messages where essai.a_nous(auteur_id)', '2'); select essai.refuse('H4 salon fermé', $q$ select envoyer_message(essai.v('pharma')::uuid, 'x') $q$, 'refusé');
 select essai.refuse('H5 message vide', $q$ select envoyer_message(essai.v('cafe')::uuid, E' \n ') $q$, 'vide'); select essai.refuse('H6 message trop long', $q$ select envoyer_message(essai.v('cafe')::uuid, repeat('a', 1001)) $q$, 'long');
 select essai.passe('H7 dix messages par minute', $q$ select envoyer_message(essai.v('cafe')::uuid, 'n' || g) from generate_series(1, 9) g $q$); select essai.refuse('H8 le onzième est freiné', $q$ select envoyer_message(essai.v('cafe')::uuid, 'x') $q$, 'Trop rapide');
-select essai.refuse('H9 supprimer le message d’un autre', $q$ select supprimer_message(essai.v('m1')::bigint) $q$, 'refusé'); select essai.refuse('H10 modifier un message', $q$ update public.messages set texte = 'faux' $q$, 'permission');
+select essai.refuse('H9 supprimer le message d’un autre', $q$ select supprimer_message(essai.v('m1')::bigint) $q$, 'refusé'); select essai.refuse('H10 modifier un message', $q$ update public.messages set texte = 'faux' where id > 0 $q$, 'permission');
 select essai.refuse('H11 qui a proposé un salon', 'select propose_par from public.salons', 'permission');
 select set_config('realtime.topic', 'salon:' || essai.v('cafe'), true);
 select essai.vaut('H12a règle : membre reçoit un salon ouvert', $q$ select essai.regle('salon:' || essai.v('cafe')) $q$, 'true'); select essai.vaut('H12b règle : membre reçoit le canal commun', $q$ select essai.regle('caserne') $q$, 'true');
@@ -379,6 +379,15 @@ select essai.comme('maitre');
 create function essai.identite(c jsonb) returns text language plpgsql as $$ declare r text; begin update auth.identities set identity_data = c where user_id = essai.v('Patron')::uuid returning identity_data::text into r; return r; end $$;
 select essai.vaut('T24 identité : contenu inattendu accepté tel quel', $q$ select essai.identite('[]') || essai.identite('"texte"') || essai.identite('null') $q$, '[]"texte"null');
 select essai.vaut('T25 identité : rubriques inconnues préservées', $q$ select essai.identite('{"sub": "x", "nouvelle": {"code": 1}, "code": "x"}') $q$, '{"sub": "x", "nouvelle": {"code": 1}}');
+
+-- W. Protection « safeupdate » de Supabase : l'API refuse tout UPDATE ou DELETE sans WHERE, même à l'intérieur des fonctions.
+-- L'éditeur SQL ne la charge pas : ces contrôles lisent donc le code réellement installé. L'essai à travers l'API est dans tests/local/essai_api.py.
+create function essai.sans_where(p text) returns setof text language sql immutable as $$ select left(m[1], 80) from regexp_matches(regexp_replace(p, '--[^\n]*', '', 'g'),
+  '(\mupdate\s+(?:only\s+)?[\w."%]+(?:\s+(?:as\s+)?\w+)?\s+set\M[^;]*|\mdelete\s+from\M[^;]*)', 'gi') m where m[1] !~* '\mwhere\M' $$;
+select essai.vaut('W1 aucune fonction avec UPDATE ou DELETE sans WHERE', $q$ select string_agg(p.oid::regprocedure || ' : ' || x, ' / ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace, essai.sans_where(p.prosrc) x where n.nspname in ('public', 'prive') $q$, null);
+select essai.vaut('W2 le contrôle précédent sait repérer un oubli', $q$ select count(*) from unnest(array['update prive.reglages set ouvert = true;', 'begin delete from prive.presences; end', 'update a x set b = 1; delete from c where d;', 'update prive.reglages set a = 1 where id; insert into t values (1) on conflict (a) do update set a = 2;']) t, essai.sans_where(t) $q$, '3');
+select essai.vaut('W3 protection Supabase active sur l’API', $q$ select (array_to_string(rolconfig, ',') like '%safeupdate%')::text from pg_roles where rolname = 'authenticator' $q$, 'true');
+select essai.comme('Patron', 'aal2'); select essai.passe('W4 fermer La Caserne', $q$ select changer_reglages('{"ouvert": false}') $q$); select essai.passe('W5 rouvrir La Caserne', $q$ select changer_reglages('{"ouvert": true}') $q$); select essai.comme('maitre');
 
 -- Z. Les lignes présentes avant l'essai sont toutes là, à l'identique
 select essai.comme('maitre'); create table essai.apres as select * from essai.empreintes();
