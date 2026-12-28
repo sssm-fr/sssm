@@ -32,8 +32,19 @@ with sync_playwright() as p:
     T("Turnstile : rien n'est chargé pour un simple visiteur",a.evaluate("typeof window.turnstile")=="undefined")
     a.fill("#c-mail","x@essai.invalid"); T("Turnstile : chargé dès la saisie, avec la bonne clé",attendre(lambda:a.inner_text(".faux-widget").startswith("0x4AAAAAA"))); a.fill("#c-mdp","faux"); a.click("#acces .btn"); T("Turnstile : mauvais mot de passe",attendre(lambda:"incorrect" in a.text_content("#toast")))
     a.evaluate("document.querySelector('#toast').textContent=''"); a.click("#acces .btn"); T("Turnstile : jeton neuf au second essai",attendre(lambda:"incorrect" in a.text_content("#toast")),a.text_content("#toast"))
-    inscrire(a,"CAS-FAUX-FAUX-FAUX","Patron","medecin"); T("invitation fausse refusée",attendre(lambda:"Inscription impossible" in a.text_content("#toast")))
-    code=sql("select prive.premiere_invitation() c")[0]["c"]; a.fill("#i-code",code); a.click("#acces .btn"); a.wait_for_selector("#f-code"); a.click("[data-renvoyer]"); T("Turnstile : renvoi du code protégé",attendre(lambda:"Code renvoyé" in a.text_content("#toast")),a.text_content("#toast")); a.fill("#f-code","000000"); a.click("#acces .btn"); T("mauvais code d'e-mail refusé",attendre(lambda:"incorrect" in a.text_content("#toast"))); confirmer(a); cap(a,"methode")
+    inscrire(a,"CAS-FAUX-FAUX-FAUX","Patron","medecin"); T("code mal formé : signalé sans appeler le serveur",attendre(lambda:"mal copié" in a.text_content("#toast")))
+    code=sql("select prive.premiere_invitation() c")[0]["c"]
+    recus=[] # ce que la page transmet réellement, sans consommer l'invitation
+    def noter(r):
+        if r.request.method=="POST": recus.append(r.request.post_data_json["data"]["code"]); r.fulfill(status=500,headers={"access-control-allow-origin":"*"},content_type="application/json",body='{"code":500,"error_code":"unexpected_failure","msg":"Database error saving new user"}')
+        else: r.continue_()
+    a.route("**/auth/v1/signup*",noter)
+    for n,t in {"guillemets":f'"{code}"',"espaces":f"    {code}  ","en-tête":f"code_invitation\n{code}","caractère invisible":"\u200b"+code,"JSON":'[{"code_invitation":"'+code+'"}]',"minuscules":code.lower(),"tirets typographiques":code.replace("-","\u2011"),"sans tirets":code.replace("-","")}.items():
+        a.evaluate("t=>{const c=document.querySelector('#i-code');c.value='';c.focus();document.execCommand('insertText',false,t)}",t); a.click("#acces .btn"); T("code collé avec "+n,attendre(lambda:a.wait_for_timeout(50) or len(recus)==1) and recus[0]==code,f"{len(recus)} envoi(s), {a.text_content('#toast')}")
+        recus.clear(); a.wait_for_function("()=>!document.querySelector('#acces .btn').disabled")
+    a.unroute("**/auth/v1/signup*")
+    a.fill("#i-code","CAS-0000-0000-0000"); a.click("#acces .btn"); T("invitation fausse refusée",attendre(lambda:"Inscription impossible" in a.text_content("#toast")))
+    a.fill("#i-code",f'"{code}"'); a.click("#acces .btn"); a.wait_for_selector("#f-code"); a.click("[data-renvoyer]"); T("Turnstile : renvoi du code protégé",attendre(lambda:"Code renvoyé" in a.text_content("#toast")),a.text_content("#toast")); a.fill("#f-code","000000"); a.click("#acces .btn"); T("mauvais code d'e-mail refusé",attendre(lambda:"incorrect" in a.text_content("#toast"))); confirmer(a); cap(a,"methode")
     sql("select prive.nommer_premier_admin('Patron')"); a.reload(); T("administrateur : La Caserne encore fermée",attendre(lambda:"Vous êtes connecté" in a.inner_text("#acces")))
     a.goto(C+"#salons"); T("arrêt : même l'administrateur ne voit pas les salons",attendre(lambda:"fermée pour le moment" in a.inner_text("#e-verrou")))
     a.click("#e-verrou >> text=Administration"); a.wait_for_selector("#a-code"); a.fill("#a-code","000000"); a.click("#f-mfa .btn"); T("double authentification : mauvais code",attendre(lambda:"Code incorrect" in a.text_content("#toast"))); cap(a,"mfa"); mfa(a)

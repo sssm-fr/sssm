@@ -122,7 +122,7 @@ const VUES = {
   invitation: () => ETAPES[etape](),
 };
 const ETAPES = {
-  1: () => `<form data-f="compte">${tete("Demander à rejoindre La Caserne")}<label>Code d’invitation à la bêta<input id="i-code" required autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="CAS-XXXX-XXXX-XXXX"></label>
+  1: () => `<form data-f="compte">${tete("Demander à rejoindre La Caserne")}<label>Code d’invitation à la bêta<input id="i-code" required autocomplete="off" autocapitalize="characters" maxlength="120" placeholder="CAS-XXXX-XXXX-XXXX"></label>
     <label>Adresse e-mail<input id="i-mail" type="email" required autocomplete="username"><small>Pour vous connecter. Jamais visible des autres membres.</small></label>${champMdp("i-mdp", true)}
     <label>Pseudonyme<input id="i-pseudo" minlength="3" maxlength="24" required autocomplete="off"><small>Seul nom visible. Évitez votre vrai nom.</small></label>
     <label>Profession<select id="i-metier" required><option value="">Choisir</option>${Object.entries(METIERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
@@ -140,7 +140,7 @@ const PREUVES = {
   carte: () => `<form data-f="carte">${tete("Votre carte professionnelle")}<p>Laissez visibles votre photo, votre nom, votre profession et votre service. <b>Cachez le reste, matricule compris</b> : glissez le doigt sur la photo pour noircir.</p>
     ${image ? '<canvas class="masquage" id="masquage" aria-label="Photo de la carte, glissez pour noircir une zone"></canvas><button type="button" class="lien" data-reprendre="1">Reprendre la photo</button>' : '<label class="btn2 blien">Choisir une photo<input id="k-fichier" type="file" accept="image/*" hidden></label>'}
     <p class="aide">Deux personnes au plus peuvent la voir. Elle devient illisible dès la décision, puis est effacée. Jamais gardée plus de 7 jours.</p><button class="btn" ${image ? "" : "disabled"}>Envoyer ma demande</button>${retour}</form>`,
-  parrain: () => `<form data-f="parrain">${tete("Votre code de parrainage")}<label>Code remis par votre collègue<input id="p-code" required autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="PAR-XXXX-XXXX-XXXX"></label><p class="aide">Une personne habilitée, autre que votre parrain, prend ensuite la décision.</p><button class="btn">Envoyer ma demande</button>${retour}</form>`,
+  parrain: () => `<form data-f="parrain">${tete("Votre code de parrainage")}<label>Code remis par votre collègue<input id="p-code" required autocomplete="off" autocapitalize="characters" maxlength="120" placeholder="PAR-XXXX-XXXX-XXXX"></label><p class="aide">Une personne habilitée, autre que votre parrain, prend ensuite la décision.</p><button class="btn">Envoyer ma demande</button>${retour}</form>`,
 };
 const dessinerAcces = () => {
   const enDemande = compte?.statut === "en_attente", vue = !prete ? "indisponible" : membre() ? "connecte" : acces;
@@ -158,6 +158,12 @@ $("#e-accueil").addEventListener("click", async e => {
   if (d.renvoyer) { await tenter(async () => { const { error } = await sb.auth.resend({ type: "signup", email: adresse, options: await opt({}) }); if (error) throw error; dire("Code renvoyé") }, b); relancerCaptcha(); return }
   dessinerAcces();
 });
+/* Un code collé arrive souvent avec des guillemets, des espaces, un en-tête ou un caractère invisible : on n'en garde que le code */
+const lireCode = (champ, genres) => {
+  const m = champ.value.normalize("NFKC").toUpperCase().replace(/[^0-9A-Z]/g, "").match(new RegExp(`(${genres})([0-9A-FOIL]{12})$`));
+  if (!m) { champ.focus(); throw { message: `Ce code est incomplet ou mal copié. Attendu : ${genres.slice(0, 3)}- puis trois groupes de quatre caractères.` } }
+  const c = m[2].replace(/O/g, "0").replace(/[IL]/g, "1"); return champ.value = `${m[1]}-${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
+};
 const FORMS = {
   connexion: async () => { adresse = $("#c-mail").value.trim(); garder("caserne-rester", $("#c-rester").checked ? "1" : null);
     const { error } = await sb.auth.signInWithPassword({ email: adresse, password: $("#c-mdp").value, options: await opt({}) });
@@ -165,8 +171,8 @@ const FORMS = {
   oubli: async () => { adresse = $("#o-mail").value.trim(); const { error } = await sb.auth.resetPasswordForEmail(adresse, await opt({})); if (error) throw error; acces = "nouveau"; dessinerAcces() },
   nouveau: async () => { const mdp = $("#n-mdp").value; const { error } = await sb.auth.verifyOtp({ email: adresse, token: $("#n-code").value.replace(/\s/g, ""), type: "recovery" }); if (error) throw error;
     const r = await sb.auth.updateUser({ password: mdp }); if (r.error) throw r.error; await sb.auth.signOut({ scope: "others" }); dire("Mot de passe modifié"); await entrerApres() },
-  compte: async () => { adresse = $("#i-mail").value.trim();
-    const { error } = await sb.auth.signUp({ email: adresse, password: $("#i-mdp").value, options: await opt({ data: { pseudo: $("#i-pseudo").value.trim(), metier: $("#i-metier").value, code: $("#i-code").value.trim(), charte: "oui" } }) });
+  compte: async () => { adresse = $("#i-mail").value.trim(); const code = lireCode($("#i-code"), "CAS|PAR");
+    const { error } = await sb.auth.signUp({ email: adresse, password: $("#i-mdp").value, options: await opt({ data: { pseudo: $("#i-pseudo").value.trim(), metier: $("#i-metier").value, code, charte: "oui" } }) });
     if (error) { throw error } acces = "confirmer"; dessinerAcces() },
   confirmer: async () => { const { error } = await sb.auth.verifyOtp({ email: adresse, token: $("#f-code").value.replace(/\s/g, ""), type: "signup" }); if (error) throw error; await entrerApres() },
   methode: async f => { methode = new FormData(f).get("methode"); etape = 3; dessinerAcces() },
@@ -175,7 +181,7 @@ const FORMS = {
   "code-mail": async () => { if (!await rpc("confirmer_code", { p_code: $("#m-code").value })) { dire("Code incorrect ou expiré."); return } codeMail = false; await deposee() },
   carte: async () => { const toile = $("#masquage"), blob = await new Promise(r => toile.toBlob(r, "image/jpeg", .85)), chemin = `${compte.id}/${crypto.randomUUID()}`;
     const { error } = await sb.storage.from("justificatifs").upload(chemin, blob, { contentType: "image/jpeg" }); if (error) throw { message: "La photo n’a pas pu être envoyée. Trois envois au maximum." }; await rpc("demander_par_carte", { p_fichier: chemin }); image = null; await deposee() },
-  parrain: async () => { await rpc("demander_par_parrainage", { p_code: $("#p-code").value }); await deposee() },
+  parrain: async () => { await rpc("demander_par_parrainage", { p_code: lireCode($("#p-code"), "PAR") }); await deposee() },
 };
 const deposee = async () => { etape = 1; await relireCompte(); location.hash = "salons"; router() };
 $("#acces").onsubmit = e => { e.preventDefault(); const f = e.target; if (prete) tenter(() => FORMS[f.dataset.f](f), f.querySelector(".btn")).then(() => { if (f.isConnected) relancerCaptcha() }) }; // un jeton consommé ne resservira pas

@@ -99,3 +99,5 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Politique de confidentialité : Cloudflare Turnstile cité ; mesure d'audience décrite (une ligne par membre et par jour, 61 jours, puis totaux seulement)
 - [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban
+
+**À corriger avant la bêta.** Supabase Auth recopie les données d'inscription (pseudonyme, métier, code d'invitation déjà consommé) dans `auth.identities.identity_data`. La base vide `raw_user_meta_data`, pas cette copie : il faut l'effacer aussi.
