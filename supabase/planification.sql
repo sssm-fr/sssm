@@ -13,7 +13,7 @@ end $$;
 create or replace function prive.appeler(p_fonction text) returns bigint language plpgsql security definer set search_path = '' as $$
 begin
   if p_fonction not in ('envoyer-courriels', 'effacer-justificatifs') then raise exception 'Fonction inconnue'; end if;
-  return net.http_post(url := 'https://wrhnhvuqykofopwpjhk.supabase.co/functions/v1/' || p_fonction, body := '{}'::jsonb,
+  return net.http_post(url := 'https://wrhnhvuqyfkofopwpjhk.supabase.co/functions/v1/' || p_fonction, body := '{}'::jsonb,
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-caserne', (select decrypted_secret from vault.decrypted_secrets where name = 'caserne_taches')),
     timeout_milliseconds := 30000);
 end $$;
