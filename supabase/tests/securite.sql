@@ -25,10 +25,12 @@ insert into essai.v select 'admin_reel', exists (select 1 from prive.comptes whe
 insert into essai.v select 'habilites_reels', count(*)::text from prive.comptes where habilite;
 -- Empreinte des lignes existantes, comparée à la fin. L'entretien passe d'abord : la tâche planifiée l'exécute déjà toutes les dix minutes
 select prive.purger();
+do $$ begin perform prive.purger_traces(); exception when undefined_function then null; end $$;
 create table essai.avant (nom text, ligne text);
 create function essai.empreintes() returns table (nom text, ligne text) language plpgsql as $$ declare t text; begin
   return query select 'auth.users'::text, md5(concat_ws('|', j ->> 'id', j ->> 'email', j ->> 'encrypted_password', j ->> 'email_confirmed_at', j ->> 'raw_user_meta_data')) from (select to_jsonb(u) j from auth.users u) x;
   return query select 'auth.identities'::text, md5(i.id || i.identity_data::text) from auth.identities i;
+  return query select 'auth.audit_log_entries'::text, md5(a::text) from auth.audit_log_entries a;
   -- Hors compteurs et réglages, que les tests font varier avant l'annulation finale
   for t in select format('%I.%I', schemaname, tablename) from pg_tables where (schemaname = 'prive' and tablename not in ('reglages','stats_jour','stats_salon','frequentation','presences','courriels'))
       or (schemaname = 'public' and tablename in ('profils','salons','messages','blocages')) loop
@@ -78,6 +80,7 @@ select essai.inscrire('Patron', essai.v('c0'), 'medecin');
 select essai.refuse('A3 invitation réutilisée', $q$ select essai.inscrire('Intrus', essai.v('c0')) $q$, 'Invitation');
 select essai.vaut('A4 inscrit = en attente', $q$ select statut from prive.comptes where id = essai.v('Patron')::uuid $q$, 'en_attente');
 select essai.vaut('A5 code et pseudonyme absents du compte Auth', $q$ select raw_user_meta_data::text from auth.users where id = essai.v('Patron')::uuid $q$, '{}');
+select essai.vaut('A5d preuve de la charte : date gardée dans nos tables', $q$ select (charte_acceptee_le = now())::text from prive.comptes where id = essai.v('Patron')::uuid $q$, 'true');
 select essai.vaut('A5b copie d’identité : ni pseudonyme, ni profession, ni code', $q$ select string_agg(k, ',' order by k) from auth.identities, jsonb_object_keys(identity_data) k where user_id = essai.v('Patron')::uuid $q$, 'email,email_verified,sub');
 update auth.identities set identity_data = identity_data || '{"email_verified": true, "pseudo": "x", "code": "x"}' where user_id = essai.v('Patron')::uuid;
 select essai.vaut('A5c ni après la confirmation de l’e-mail', $q$ select string_agg(k, ',' order by k) from auth.identities, jsonb_object_keys(identity_data) k where user_id = essai.v('Patron')::uuid and identity_data ->> 'email_verified' = 'true' $q$, 'email,email_verified,sub');
@@ -262,7 +265,8 @@ do $$ begin if essai.v('admin_reel') = 'false' then perform essai.comme('Patron'
   else perform essai.vaut('J1 dernier administrateur ne part pas (règle présente)', $q$ select (prosrc ~ 'where administrateur\) = 1 then\s+raise exception')::text from pg_proc where oid = 'public.supprimer_mon_compte()'::regprocedure $q$, 'true'); end if; end $$;
 select essai.comme('Alice'); select essai.passe('J2 supprimer son compte', 'select supprimer_mon_compte()'); select essai.comme('maitre');
 select essai.vaut('J3 plus aucune trace', $q$ select (select count(*) from auth.users where id = essai.v('Alice')::uuid) + (select count(*) from public.messages where auteur_id = essai.v('Alice')::uuid) + (select count(*) from prive.verifications where user_id = essai.v('Alice')::uuid) $q$, '0');
-select essai.vaut('J3b ni identité, ni trace dans le journal d’Auth', $q$ select (select count(*) from auth.identities where user_id = essai.v('Alice')::uuid) + (select count(*) from auth.audit_log_entries where payload ->> 'actor_id' = essai.v('Alice')) $q$, '0');
+select essai.vaut('J3b ni copie dans les identités', $q$ select count(*) from auth.identities where user_id = essai.v('Alice')::uuid $q$, '0');
+select essai.vaut('J3c mais ses traces de sécurité sont conservées', $q$ select count(*) from auth.audit_log_entries where payload ->> 'actor_id' = essai.v('Alice') $q$, '1');
 update prive.comptes set cree_le = now() - interval '3 days' where id = essai.v('Emma')::uuid; select prive.purger(); select essai.vaut('J4 compte jamais confirmé effacé', $q$ select count(*) from auth.users where id = essai.v('Emma')::uuid $q$, '0');
 
 -- L. Statistiques agrégées
@@ -292,6 +296,43 @@ create table public.essai_rls_auto (n int);
 select essai.vaut('K11 protection automatique des nouvelles tables intacte, si installée', $q$ select (not exists (select 1 from pg_event_trigger where evtname = 'ensure_rls' and evtenabled <> 'D') or (select relrowsecurity from pg_class where oid = 'public.essai_rls_auto'::regclass))::text $q$, 'true');
 drop table public.essai_rls_auto;
 select essai.vaut('K9 espace justificatifs privé', $q$ select public::text from storage.buckets where id = 'justificatifs' $q$, 'false');
+
+-- T. Traces de sécurité, journal applicatif et incidents
+create function essai.trace(p text, p_age interval, p_action text, p_acteur text default null) returns void language sql as $$
+  with n as (insert into auth.audit_log_entries (id, payload, created_at) values (gen_random_uuid(), json_strip_nulls(json_build_object('action', p_action, 'actor_id', p_acteur)), now() - p_age) returning id) insert into essai.v select 't:' || p, id::text from n $$;
+create function essai.reste(p text) returns text language sql as $$ select count(*)::text from auth.audit_log_entries where id::text = essai.v('t:' || p) $$;
+select essai.comme('maitre');
+select essai.trace('sans_acteur', '5 months', 'login'), essai.trace('inconnue', '5 months', 'action_future', gen_random_uuid()::text), essai.trace('admin', '5 months', 'user_deleted', '00000000-0000-0000-0000-000000000000'), essai.trace('supprime', '5 months', 'login', essai.v('Alice')),
+  essai.trace('ancienne', '7 months', 'login', essai.v('Patron')), essai.trace('ancienne_sans', '7 months', 'user_modified'), essai.trace('session', '20 days', 'token_refreshed', essai.v('Patron')), essai.trace('session_vieille', '31 days', 'token_refreshed', essai.v('Patron')),
+  essai.trace('revocation', '5 months', 'token_revoked', essai.v('Patron')), essai.trace('gel_tout', '13 months', 'login'), essai.trace('gel_compte', '10 months', 'login', essai.v('Alice')), essai.trace('gel_autre', '10 months', 'login', essai.v('Patron'));
+insert into auth.audit_log_entries (id, payload, created_at) select i, null, now() - interval '5 months' from (select gen_random_uuid() i) x; insert into essai.v select 't:vide', id::text from auth.audit_log_entries where payload is null and created_at = now() - interval '5 months' limit 1;
+insert into prive.journal (le, domaine, action, detail) values (now() - interval '14 months', 'moderation', 'essai', 'conservé'), (now() - interval '20 months', 'moderation', 'essai', 'effacé');
+select essai.passe('T1 préserver une période', $q$ insert into essai.v select 'g1', prive.preserver_traces('incident essai 1', now() - interval '15 months', now() - interval '12 months') $q$);
+select essai.passe('T2 préserver un compte, même supprimé', $q$ insert into essai.v select 'g2', prive.preserver_traces('incident essai 2', now() - interval '11 months', now() - interval '9 months', essai.v('Alice')::uuid) $q$);
+select essai.refuse('T3 préservation sans motif refusée', $q$ select prive.preserver_traces('', now()) $q$, 'check');
+select essai.passe('T4 effacement programmé', 'select prive.purger_traces()'); select prive.purger();
+select essai.vaut('T5 gardé : événement sans acteur', $q$ select essai.reste('sans_acteur') $q$, '1'); select essai.vaut('T6 gardé : événement sans contenu', $q$ select essai.reste('vide') $q$, '1');
+select essai.vaut('T7 gardé : type d’événement inconnu', $q$ select essai.reste('inconnue') $q$, '1'); select essai.vaut('T8 gardé : action d’administration', $q$ select essai.reste('admin') $q$, '1');
+select essai.vaut('T9 gardé : compte supprimé', $q$ select essai.reste('supprime') $q$, '1'); select essai.vaut('T10 gardé : session révoquée', $q$ select essai.reste('revocation') $q$, '1');
+select essai.vaut('T11 effacé après six mois', $q$ select essai.reste('ancienne') || essai.reste('ancienne_sans') $q$, '00');
+select essai.vaut('T12 renouvellement de session : 20 jours gardé, 31 jours effacé', $q$ select essai.reste('session') || essai.reste('session_vieille') $q$, '10');
+select essai.vaut('T13 incident : période préservée au-delà d’un an', $q$ select essai.reste('gel_tout') $q$, '1'); select essai.vaut('T14 incident : compte visé préservé, les autres effacés', $q$ select essai.reste('gel_compte') || essai.reste('gel_autre') $q$, '10');
+select essai.vaut('T15 incident : journal applicatif préservé', $q$ select string_agg(detail, ',') from prive.journal where action = 'essai' $q$, 'conservé');
+select prive.lever_preservation(essai.v('g1')::bigint), prive.lever_preservation(essai.v('g2')::bigint); select prive.purger_traces(); select prive.purger();
+select essai.vaut('T16 levée : l’effacement normal reprend', $q$ select essai.reste('gel_tout') || essai.reste('gel_compte') || (select count(*) from prive.journal where action = 'essai') $q$, '000');
+select essai.vaut('T17 préservations inscrites au journal', $q$ select count(*) from prive.journal where action in ('traces préservées', 'préservation levée') and le = now() $q$, '4');
+select essai.refuse('T18 consulter sans motif', $q$ select * from prive.consulter_traces('', now() - interval '1 year') $q$, 'motif');
+select essai.vaut('T19 consultation motivée', $q$ select count(*) from prive.consulter_traces('contrôle essai', now() - interval '1 year', 'infinity', essai.v('Alice')::uuid) $q$, '2');
+select essai.vaut('T19b et inscrite au journal', $q$ select count(*) from prive.journal where action = 'traces de sécurité consultées' and detail = 'contrôle essai' $q$, '1');
+create function essai.illisible(nom text, q text) returns void language plpgsql as $$ declare n text; begin begin execute q into n; exception when insufficient_privilege then n := '0'; end; insert into essai.resultats (ok, nom, detail) values (n = '0', nom, 'obtenu ' || n); end $$;
+do $$ declare r text; begin foreach r in array array['anon', 'Filleul', 'Patron'] loop perform essai.comme(r, 'aal2');
+  perform essai.illisible('T20 traces illisibles : ' || r, 'select count(*) from auth.audit_log_entries'); perform essai.illisible('T21 préservations illisibles : ' || r, 'select count(*) from prive.preservations');
+  perform essai.refuse('T22 effacer les traces : ' || r, 'select prive.purger_traces()', 'permission'); perform essai.refuse('T23 consulter les traces : ' || r, $q$ select * from prive.consulter_traces('motif', now()) $q$, 'permission'); end loop; end $$;
+select essai.comme('maitre');
+-- Nettoyage des identités : un contenu inattendu ne doit jamais bloquer une connexion, ni être altéré
+create function essai.identite(c jsonb) returns text language plpgsql as $$ declare r text; begin update auth.identities set identity_data = c where user_id = essai.v('Patron')::uuid returning identity_data::text into r; return r; end $$;
+select essai.vaut('T24 identité : contenu inattendu accepté tel quel', $q$ select essai.identite('[]') || essai.identite('"texte"') || essai.identite('null') $q$, '[]"texte"null');
+select essai.vaut('T25 identité : rubriques inconnues préservées', $q$ select essai.identite('{"sub": "x", "nouvelle": {"code": 1}, "code": "x"}') $q$, '{"sub": "x", "nouvelle": {"code": 1}}');
 
 -- Z. Les lignes présentes avant l'essai sont toutes là, à l'identique
 select essai.comme('maitre'); create table essai.apres as select * from essai.empreintes();

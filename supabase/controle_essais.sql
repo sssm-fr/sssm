@@ -12,7 +12,7 @@ select controle, resultat from (
   union all select 8, 'Messages enregistrés', count(*)::text from public.messages
   union all select 9, 'Sessions encore ouvertes de membres bannis (attendu 0)', count(*)::text from auth.sessions s join prive.comptes c on c.id = s.user_id where c.statut = 'banni'
   union all select 10, 'Pseudonyme, profession ou code gardés par Auth (attendu 0)', ((select count(*) from auth.identities where identity_data ?| array['pseudo', 'metier', 'code', 'charte']) + (select count(*) from auth.users where raw_user_meta_data ?| array['pseudo', 'metier', 'code', 'charte']))::text
-  union all select 11, 'Traces d''Auth de comptes disparus (attendu 0)', count(*)::text from auth.audit_log_entries a where not exists (select 1 from auth.users u where u.id::text = a.payload ->> 'actor_id')
+  union all select 11, 'Traces de sécurité, dont comptes supprimés ou acteur non identifié', (select count(*) || ', dont ' || count(*) filter (where not exists (select 1 from auth.users u where u.id::text = a.payload ->> 'actor_id')) from auth.audit_log_entries a)
   union all select 12, 'Tâches automatiques en échec depuis une heure (attendu 0)', count(*)::text from cron.job_run_details where status = 'failed' and start_time > now() - interval '1 hour'
   union all select 13, 'Appels de fonctions en échec depuis une heure (attendu 0)', count(*)::text from net._http_response where created > now() - interval '1 hour' and (status_code is distinct from 200)
 ) x order by n;

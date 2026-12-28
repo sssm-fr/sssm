@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (325 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (361 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -100,7 +100,22 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban
 
-**Correctif n° 2, confidentialité** (`migrations/20261228180000_confidentialite_auth.sql`) : n'écrit plus le pseudonyme, la profession, le code ni l'accord à la charte dans `auth.identities`, et limite `auth.audit_log_entries` (e-mail, adresse IP) à 30 jours, avec effacement au départ d'un membre. Réglage complémentaire facultatif : Authentication > Audit Logs > ne plus écrire le journal dans la base. Les journaux de la plateforme Supabase restent hors de portée du SQL : à mentionner dans la politique de confidentialité.
+**Correctif n° 2, confidentialité, version 2** : `diagnostic_confidentialite.sql` (lecture seule), puis `migrations/20261228180000_confidentialite_auth.sql`. Retour en arrière : `retour_confidentialite.sql`.
+
+| Catégorie | Où | Contenu | Durée | À la suppression du compte |
+| --- | --- | --- | --- | --- |
+| A. Données redondantes | `auth.identities` | copie du pseudonyme, de la profession, du code et de l'accord à la charte | jamais enregistrées | sans objet |
+| B. Traces de sécurité | `auth.audit_log_entries` | connexions réussies, mots de passe, double authentification, comptes ; adresse e-mail, adresse IP pour certains événements | 6 mois ; 30 jours pour le renouvellement automatique de session | conservées jusqu'à leur terme |
+| C. Journal applicatif | `prive.journal` | décisions de l'équipe | 1 an | conservé, mais l'auteur devient anonyme |
+| Preuve de la charte | `prive.comptes.charte_acceptee_le` | date d'acceptation | vie du compte | effacée avec le compte |
+
+En cas d'incident, dans SQL Editor, sans nom ni adresse dans le motif :
+- Préserver : `select prive.preserver_traces('incident 2027-01', '2027-01-10');` (options : date de fin, identifiant du compte)
+- Consulter, avec inscription au journal : `select * from prive.consulter_traces('incident 2027-01', '2027-01-10');`
+- Lever : `select prive.lever_preservation(1);`
+
+La préservation ne couvre ni les messages (7 jours), ni les signalements, ni les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
+
 
 **Codes affichés dans SQL Editor.** Une colonne étroite tronque le code à l'affichage : élargissez-la, ou copiez la cellule entière. `CAS-` est suivi de trois groupes de quatre caractères.
 
