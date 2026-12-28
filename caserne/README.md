@@ -49,6 +49,20 @@ et il relie un pseudonyme à une personne.
 Tests obligatoires avant la bêta : pour chaque statut, tenter lecture, écriture, abonnement temps réel et lecture d'une preuve
 directement par l'API, sans passer par la page.
 
+## Version 2 (28 décembre 2026)
+- **Présence publique** : avant connexion, une seule fonction serveur renvoie un entier, le total des présents, mis en cache une minute.
+  Aucun détail par salon n'est transmis à la page. Sous 5 présents, le nombre n'est pas affiché.
+- **Rôles** : membre, modérateur, administrateur. Le modérateur traite demandes, signalements et suspensions.
+  L'administrateur ajoute bannissement, rôles, domaines, invitations, salons et réglages. Droit séparé, à deux personnes au plus,
+  pour ouvrir un justificatif. Chaque action est contrôlée par la base ; masquer un bouton n'est pas une protection.
+- **Salons créés par les membres (plus tard)** : la table `salons` prévoit dès le départ `type` (permanent, temporaire),
+  `etat` (propose, ouvert, ferme, refuse), `propose_par`, `valide_par`, `ferme_le`. Un salon proposé n'est visible que de son auteur
+  et des administrateurs. Un salon temporaire se ferme seul à `ferme_le`.
+- **Notifications** : éteintes par défaut, réglables par appareil, sans son, sans vibration ni texte du message, muettes « De garde ».
+  D'abord page ouverte seulement. L'autorisation du navigateur n'est demandée qu'à l'activation.
+- **Clavier mobile** : la page suit `visualViewport`. À vérifier sur de vrais iPhone et Android.
+- **Déconnexion** : ferme la session et vide les messages gardés en mémoire.
+
 ## Bannissement : couper la lecture (à construire et à mesurer)
 Le canal temps réel ne transporte que l'identifiant du nouveau message, jamais son texte. Chaque client
 relit le texte dans la base, où la politique RLS vérifie à chaque lecture que le compte est vérifié et actif (même règle pour une suspension).

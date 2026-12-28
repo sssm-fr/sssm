@@ -111,6 +111,7 @@ const SIGNALEMENTS = [
 const MEMBRES = [
   { p: "Noctambule", m: "med", role: "Administrateur", etat: "Vérifié", vu: "En ligne" },
   { p: "Luciole", m: "inf", role: "Modérateur", etat: "Vérifié", vu: "En ligne" },
+  { p: "Écoutille", m: "pha", role: "Modérateur", etat: "Vérifié", vu: "En ligne" },
   { p: "Première de cordée", m: "inf", role: "Modérateur", etat: "Vérifié", vu: "En ligne" },
   { p: "Docteur Sirocco", m: "med", role: "Membre", etat: "Vérifié", vu: "En ligne" },
   { p: "Galénique", m: "pha", role: "Membre", etat: "Vérifié", vu: "En ligne" },
