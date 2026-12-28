@@ -16,5 +16,6 @@ select controle, resultat from (
   union all select 12, 'Tâches automatiques en échec depuis une heure (attendu 0)', count(*)::text from cron.job_run_details where status = 'failed' and start_time > now() - interval '1 hour'
   union all select 13, 'Appels de fonctions en échec depuis une heure (attendu 0)', count(*)::text from net._http_response where created > now() - interval '1 hour' and (status_code is distinct from 200)
   union all select 14, 'Dossiers de preuves en cours, prochaine échéance', count(*) || coalesce(', ' || to_char(min(expire_le) at time zone 'Europe/Paris', 'DD/MM/YYYY'), '') from prive.dossiers_preuves where expire_le > now()
-  union all select 15, 'Dossiers de preuves échus depuis plus de 20 minutes (attendu 0)', count(*)::text from prive.dossiers_preuves where expire_le < now() - interval '20 minutes'
+  union all select 15, 'Dossiers de preuves échus depuis plus de 20 minutes (attendu 0)', count(*)::text from prive.dossiers_preuves where expire_le < now() - interval '20 minutes' and prive.obstacle_effacement(id) is null
+  union all select 16, 'Dossiers sous préservation, échéance dépassée : à réexaminer (attendu 0)', count(*)::text from prive.dossiers_preuves where expire_le <= now() and prive.obstacle_effacement(id) is not null
 ) x order by n;

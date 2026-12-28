@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (413 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (470 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -112,7 +112,7 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 | B. Traces de sécurité | `auth.audit_log_entries` | connexions réussies, mots de passe, double authentification, comptes ; adresse e-mail, adresse IP pour certains événements | 6 mois ; 30 jours pour le renouvellement automatique de session | conservées jusqu'à leur terme |
 | C. Journal applicatif | `prive.journal` | décisions de l'équipe, lectures des preuves et des traces | 1 an | conservé, l'auteur devient « Ancien membre » suivi d'une référence |
 | Signalements | `prive.signalements` | copie du message signalé, motif, décision | classé sans suite : 30 jours ; retiré : 6 mois ; non traité : 6 mois | conservés jusqu'à leur terme, sans pseudonyme |
-| Preuves d'incident | `prive.dossiers_preuves`, `prive.preuves` | message signalé et dix voisins au plus, finalité, motif | 90 jours par défaut, 180 au maximum, prolongeables avec un motif | conservées jusqu'à leur terme, sans pseudonyme |
+| Preuves d'incident | `prive.dossiers_preuves`, `prive.preuves` | message signalé et dix voisins au plus, finalité, motif | 90 jours par défaut, 180 au maximum ; puis réexamens de 90 jours au plus, un an au total sauf préservation judiciaire | conservées jusqu'à leur terme, sans pseudonyme |
 | Messages ordinaires | `public.messages` | conversations | 7 jours | effacés aussitôt |
 | Preuve de la charte | `prive.comptes.charte_acceptee_le` | date d'acceptation | vie du compte | effacée avec le compte |
 
@@ -121,13 +121,16 @@ En cas d'incident, dans SQL Editor, sans nom ni adresse dans le motif :
 - Consulter, avec inscription au journal : `select * from prive.consulter_traces('incident 2027-01', '2027-01-10');`
 - Lever : `select prive.lever_preservation(1);`
 
-Une préservation dure 180 jours, prolongeables : `select prive.prolonger_preservation(1, 90, 'motif');`. Elle couvre aussi les signalements de la période.
+Une préservation dure 180 jours. Dans les 30 derniers jours, réexamen motivé : `select prive.prolonger_preservation(1, 90, 'enquete', 'pourquoi c''est encore nécessaire');` (situations : `enquete`, `autorite`, `procedure`, `protection`). Elle couvre aussi les signalements de la période.
 
 **Correctif n° 3, preuves** : `migrations/20261228190000_preuves.sql`, après le n° 2. Retour en arrière : `retour_preuves.sql`. Usage courant : Administration > Signalements > « Préserver la preuve », puis Administration > Preuves. Réservé aux administrateurs, avec double authentification ; un modérateur n'y a pas accès. Les messages non signalés ne peuvent pas être préservés.
+- **Préservation judiciaire** : posée d'office si la finalité est « Demande d'une autorité », ou à tout moment. Tant qu'elle est active, et trois jours après sa levée, le dossier ne peut être effacé ni par un administrateur, ni à l'échéance, ni par un `DELETE` dans l'éditeur SQL. Échéance dépassée : gardé, mais illisible jusqu'au réexamen. Le propriétaire de la base peut toujours supprimer une table ou un déclencheur : cette limite est inévitable.
+- **Prolongation** : dans les 30 derniers jours seulement, 90 jours au plus, avec situation et motif nouveau d'au moins 20 caractères. Chaque réexamen est gardé avec le dossier, sans modification possible, et inscrit au journal.
+- **Dates** : la date du message est relevée au signalement, sur le message. Si elle n'a pas pu l'être, la page affiche « Date d'écriture inconnue », jamais la date du signalement à sa place.
 
 **Correctif n° 4, réglages** : `migrations/20261228200000_where_obligatoire.sql`, avant ou après les n° 2 et 3. L'API de Supabase charge `safeupdate`, qui refuse tout `UPDATE` ou `DELETE` sans `WHERE` (HTTP 400, code 21000), même dans une fonction. L'éditeur SQL ne la charge pas. Ne jamais désactiver cette protection : écrire la condition. `W1` à `W5` de `securite.sql` surveillent ce point.
 
-**Tests locaux** : `tests/local/lancer.sh` exécute les contrôles sous cette protection. `API=tests/local/essai_api.py tests/local/lancer.sh` appelle les 52 fonctions à travers un vrai PostgREST, avec les rôles, jetons et délais de Supabase.
+**Tests locaux** : `tests/local/lancer.sh` exécute les contrôles sous cette protection. `API=tests/local/essai_api.py tests/local/lancer.sh` appelle les 55 fonctions à travers un vrai PostgREST, avec les rôles, jetons et délais de Supabase.
 
 Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
 
