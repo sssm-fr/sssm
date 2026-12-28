@@ -44,18 +44,26 @@ Realtime > Settings : **désactivez « Allow public access »**. Étape indispen
    `<p>Votre code La Caserne : <strong>{{ .Token }}</strong></p><p>Si vous n'avez rien demandé, ignorez ce message.</p>`
 
 ## 6. Fonctions serveur
-Edge Functions : créez `code-institutionnel`, `envoyer-courriels` et `effacer-justificatifs` avec le contenu de `functions/`, vérification JWT de la passerelle désactivée
-(chaque fonction contrôle elle-même l'accès). Secrets à créer :
+Edge Functions > Deploy a new function > Via Editor. Pour chacune, le nom doit être **exactement** celui-ci, et vous remplacez tout le code proposé
+par celui du fichier `functions/<nom>/index.ts` :
 
-| Nom | Valeur |
-| --- | --- |
-| `BREVO_API_KEY` | clé API Brevo |
-| `CASERNE_EXPEDITEUR` | contact@sssm.fr |
-| `CASERNE_HMAC` | 40 caractères aléatoires, à ne plus jamais changer |
-| `CASERNE_TACHES` | 40 autres caractères aléatoires |
+| Nom | Rôle | Secrets utilisés |
+| --- | --- | --- |
+| `code-institutionnel` | envoie le code à l'adresse professionnelle | `BREVO_API_KEY`, `CASERNE_HMAC`, `CASERNE_EXPEDITEUR` |
+| `envoyer-courriels` | e-mails d'acceptation, de refus, de complément | `BREVO_API_KEY`, `CASERNE_TACHES`, `CASERNE_EXPEDITEUR` |
+| `effacer-justificatifs` | efface réellement les photos de cartes | `CASERNE_TACHES` |
+
+**Pour les trois : réglages de la fonction, désactivez la vérification JWT** (« Verify JWT »). Chacune contrôle elle-même l'accès :
+la première exige une session valide, les deux autres le secret `CASERNE_TACHES`. `CASERNE_HMAC` et `CASERNE_TACHES` : 32 caractères au moins.
+
+**Brevo** : la clé API doit avoir le droit d'envoyer des e-mails transactionnels. Dans Security > Authorized IPs, **désactivez le blocage des adresses
+inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'activer de lui-même après 30 jours : à revérifier fin janvier 2027.
 
 ## 7. Tâches automatiques
-Activez les extensions `pg_cron` et `pg_net`, puis exécutez `planification.sql` après y avoir mis la valeur de `CASERNE_TACHES`.
+1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
+2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
+3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
+4. Relancez `tests/securite.sql` : toujours 0 échec.
 
 ## 8. Premier administrateur (après essai de la page)
 1. SQL Editor : `select prive.premiere_invitation();` donne un code valable deux jours.

@@ -62,6 +62,15 @@ with sync_playwright() as p:
     b.click("#liste-salons .salon:nth-child(1)"); T("rattrapage au retour",attendre(lambda:voit(b,"pendant l'absence")))
     d.select_option("#mon-statut","garde"); T("statut « De garde » vu par les autres",attendre(lambda:"de garde" in b.text_content("#gens"),8))
     d.context.set_offline(True); d.wait_for_timeout(300); msg(b,"Pendant la coupure"); d.wait_for_timeout(500); d.context.set_offline(False); T("reprise après coupure réseau",attendre(lambda:voit(d,"Pendant la coupure"),25))
+    # Filet de sécurité de 20 secondes : le temps réel est coupé côté serveur
+    def lus(): return json.load(urllib.request.urlopen(B+"/banc/compteurs")).get("messages",0)
+    b.click(".barre [data-vue=salons]"); b.click("#liste-salons .salon:nth-child(1)"); d.click("#texte"); sql("alter table realtime.messages disable trigger annonce")
+    msg(b,"Sans temps réel"); b.goto(C+"#accueil"); T("filet : message reçu sans temps réel",attendre(lambda:voit(d,"Sans temps réel"),23))
+    d.evaluate("()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"); d.wait_for_timeout(500); n=lus(); d.wait_for_timeout(22000); T("filet : suspendu si l'onglet est masqué",lus()==n,(n,lus()))
+    d.evaluate("()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}"); d.wait_for_timeout(800); T("filet : relecture immédiate au retour",lus()==n+1,(n,lus()))
+    d.evaluate("()=>{const v=Date.now;window.__v=v;Date.now=()=>v()+301000}"); n=lus(); d.wait_for_timeout(22000); T("filet : suspendu si le salon est inactif",lus()==n,(n,lus())); d.mouse.wheel(0,10); d.wait_for_timeout(800); T("filet : reprise au premier geste",lus()==n+1,(n,lus())); d.evaluate("()=>{Date.now=window.__v}")
+    e=page(); e.fill("#c-mail","bruno@essai.invalid"); e.fill("#c-mdp","motdepasse-long"); e.click("#acces .btn"); attendre(lambda:e.is_visible("#e-salons"),8); e.wait_for_timeout(1500); d.goto("about:blank"); e.click("#moi [data-sortir]"); e.wait_for_timeout(800); n=lus(); e.wait_for_timeout(22000); T("filet : arrêté après déconnexion",lus()==n,(n,lus())); e.context.close()
+    sql("alter table realtime.messages enable trigger annonce"); b.goto(C+"#salons"); d.goto(C+"#salons"); T("retour du temps réel",attendre(lambda:d.is_visible("#e-salons") and voit(d,"Sans temps réel"),10)); b.wait_for_timeout(900)
     # Droits séparés
     rub(a,"membres"); r=a.locator("#page-admin .rang",has_text="Bruno"); r.locator("[data-droit=moderateur]").check(); a.wait_for_timeout(700); d.wait_for_timeout(900); d.reload(); d.goto(C+"#admin"); mfa(d); T("modérateur : rubriques limitées",[x for x in d.eval_on_selector_all("#menu-admin [data-r]","e=>e.map(x=>x.dataset.r)")]==["apercu","signalements","membres"]); d.click("#menu-admin .menu-lien"); d.wait_for_timeout(700)
     # Chloé, parrainée par Alice ; signalement

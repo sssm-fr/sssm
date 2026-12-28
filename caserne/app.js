@@ -229,7 +229,7 @@ const ancien = async () => { const { data } = await sb.from("messages").select(C
 let rattrapage = null, encore = false;
 const rattraper = () => { if (rattrapage) { encore = true; return rattrapage } rattrapage = (async () => { do { encore = false; const g = generation, s = ici;
     const { data, error } = await sb.from("messages").select(CHAMPS).eq("salon_id", s).gt("id", dernier).order("id").limit(100); if (error) { if (error.code === "42501") relireCompte(); break } if (g !== generation || s !== ici) break;
-    if (data.some(m => !profils.has(m.auteur_id))) await chargerGens(); for (const m of data) if (m.id > dernier) { fil.push(m); dernier = m.id; ajouter(m) } if (data.length === 100) encore = true } while (encore) })().finally(() => { rattrapage = null }); return rattrapage };
+    if (data.some(m => !profils.has(m.auteur_id))) await chargerGens(); for (const m of data) if (m.id > dernier) { fil.push(m); dernier = m.id; dernierSigne = Date.now(); ajouter(m) } if (data.length === 100) encore = true } while (encore) })().finally(() => { rattrapage = null }); return rattrapage };
 const ecouterSalons = () => { const g = generation;
   const c = sb.channel("caserne", { config: { private: true } }); c.on("broadcast", { event: "presence" }, gensBientot).on("broadcast", { event: "arret" }, relireCompte).on("broadcast", { event: "salons" }, async () => { generation === g && await reprendre() }).subscribe(); canaux.set("caserne", c);
   for (const s of salons) canaux.set(s.id, sb.channel("salon:" + s.id, { config: { private: true } })
@@ -239,10 +239,16 @@ const ecouterSalons = () => { const g = generation;
     .on("broadcast", { event: "saisie" }, ({ payload }) => { if (s.id === ici && payload.qui !== compte?.id && !bloques.has(payload.qui) && profils.has(payload.qui)) montrerSaisie(payload.qui) })
     .subscribe(st => { if (st === "SUBSCRIBED" && s.id === ici && g === generation) rattraper() })) };
 const reprendre = async () => { const c = canaux.get("compte"); canaux.delete("compte"); const s = ici; vider(); ici = s; if (c) canaux.set("compte", c); router() };
+/* Filet de sécurité : si le temps réel n'a rien transmis, on relit les nouveaux messages toutes les 20 secondes.
+   Suspendu si l'onglet est masqué, hors ligne, hors des salons, si l'on est seul dans le salon, ou après 5 minutes sans geste ni message. */
+let dernierSigne = Date.now();
+const salonActif = () => Date.now() - dernierSigne < 300000 && dans(ici).some(g => g.id !== compte.id);
+const filetDeSecurite = () => { if (!document.hidden && navigator.onLine && dedans() && ecran === "salons" && ici && salonActif()) rattraper() };
+for (const g of ["pointerdown", "keydown", "wheel", "touchmove"]) addEventListener(g, () => { const reprise = Date.now() - dernierSigne >= 300000; dernierSigne = Date.now(); if (reprise) filetDeSecurite() }, { passive: true });
 const battre = () => { if (dedans() && ici) sb.rpc("battre", { p_salon: ici }).then(({ error }) => { if (error?.code === "42501") relireCompte() }) };
 let enCours = null;
 const ouvrirSalons = async () => { if (enCours) return enCours; if (canaux.has("caserne")) { dessinerTout(); return } return enCours = tenter(async () => { const g = generation; await chargerSalons(); if (g !== generation) return; dessinerTout(); ecouterSalons(); battre(); await chargerFil(); await chargerGens();
-    minuteurs.push(setInterval(battre, 45000), setInterval(chargerGens, 60000), setInterval(relireCompte, 60000)) }).finally(() => { enCours = null }) };
+    minuteurs.push(setInterval(battre, 45000), setInterval(chargerGens, 60000), setInterval(relireCompte, 60000), setInterval(filetDeSecurite, 20000)) }).finally(() => { enCours = null }) };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && dedans() && canaux.has("caserne")) { battre(); rattraper(); relireCompte() } });
 
 const dessinerSalons = () => {

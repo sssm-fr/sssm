@@ -21,6 +21,9 @@ const empreinte = async (texte: string, secret: string) => {
 const code6 = () => { const t = new Uint32Array(1); do crypto.getRandomValues(t); while (t[0] >= 4_294_000_000); return String(t[0] % 1_000_000).padStart(6, "0"); };
 const cleServeur = () => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? ""); if (k.default) return k.default as string; } catch { /* ancien format */ } return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; };
 
+// Le détail reste dans les journaux Supabase, sans adresse ni code. Cause fréquente d'un 401 : Brevo bloque les adresses IP inconnues.
+const signalerBrevo = async (r: Response | null) => { const t = r ? await r.text().catch(() => "") : ""; console.error("Brevo a refusé l'envoi", r?.status ?? "réseau", /unrecogni[sz]ed IP/i.test(t) ? "IP inconnue : désactiver le blocage dans Brevo > Security > Authorized IPs" : ""); };
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: ENTETES });
   if (req.method !== "POST") return repondre(405, "Méthode refusée");
@@ -37,10 +40,12 @@ Deno.serve(async (req: Request) => {
     const connu = /non approuvé|déjà utilisée|Trop rapide/.test(error.message);
     return repondre(error.message.includes("Trop rapide") ? 429 : 400, connu ? (error.message.includes("Trop rapide") ? "Trois codes par jour au maximum" : error.message) : "Demande impossible");
   }
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const r: Response | null = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": brevo, "content-type": "application/json" },
     body: JSON.stringify({ sender: { name: "La Caserne", email: Deno.env.get("CASERNE_EXPEDITEUR") ?? "contact@sssm.fr" }, to: [{ email: a.adresse }], subject: "Votre code La Caserne",
       textContent: `Votre code de vérification : ${code}\n\nIl est valable 15 minutes. Si vous n'avez rien demandé, ignorez ce message.\n\nLa Caserne, communauté indépendante animée par SSSM.FR` }),
-  });
-  return r.ok ? repondre(200, "Code envoyé") : repondre(502, "L’envoi a échoué, réessayez plus tard");
+  }).catch(() => null);
+  if (r?.ok) return repondre(200, "Code envoyé");
+  await signalerBrevo(r);
+  return repondre(502, "L’envoi a échoué, réessayez plus tard");
 });

@@ -14,6 +14,9 @@ export const rediger = (c: Courriel) => ({
   complement: { subject: "La Caserne : un complément est nécessaire", textContent: `Bonjour ${c.pseudo},\n\nPour examiner votre demande, il nous manque un élément :\n${c.motif}\n\nRépondez depuis https://sssm.fr/caserne/, et non à cet e-mail. N'envoyez jamais votre carte par e-mail.${PIED}` },
 }[c.genre]);
 
+// Le détail reste dans les journaux Supabase, sans adresse ni code. Cause fréquente d'un 401 : Brevo bloque les adresses IP inconnues.
+const signalerBrevo = async (r: Response | null) => { const t = r ? await r.text().catch(() => "") : ""; console.error("Brevo a refusé l'envoi", r?.status ?? "réseau", /unrecogni[sz]ed IP/i.test(t) ? "IP inconnue : désactiver le blocage dans Brevo > Security > Authorized IPs" : ""); };
+
 Deno.serve(async (req: Request) => {
   const attendu = Deno.env.get("CASERNE_TACHES") ?? "";
   if (attendu.length < 32 || !egal(req.headers.get("x-caserne") ?? "", attendu)) return new Response("Refusé", { status: 401 });
@@ -26,7 +29,8 @@ Deno.serve(async (req: Request) => {
   for (const c of (data ?? []) as Courriel[]) {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": brevo, "content-type": "application/json" },
       body: JSON.stringify({ sender: { name: "La Caserne", email: Deno.env.get("CASERNE_EXPEDITEUR") ?? "contact@sssm.fr" }, to: [{ email: c.adresse }], ...rediger(c) }) }).catch(() => null);
-    if (r?.ok) { await base.rpc("serveur_courriel_envoye", { p_id: c.id }); n++; } // sinon : nouvel essai dans 5 minutes, cinq fois au plus
+    if (r?.ok) { await base.rpc("serveur_courriel_envoye", { p_id: c.id }); n++; }
+    else await signalerBrevo(r); // nouvel essai dans 5 minutes, cinq fois au plus
   }
   return new Response(String(n));
 });
