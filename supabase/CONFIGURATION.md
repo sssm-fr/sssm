@@ -23,7 +23,9 @@ clé API Brevo, valeurs `CASERNE_HMAC` et `CASERNE_TACHES`. Gardez-les dans un g
 - **URL Configuration** : Site URL `https://sssm.fr/caserne/`, même adresse dans les redirections autorisées. Aucun joker.
 - **Multi-Factor** : application d'authentification (TOTP) activée. Elle est obligatoire pour modérer.
 - **JWT expiry** : 600 secondes.
-- **Attack Protection** : captcha activé, avec la clé secrète Turnstile ou hCaptcha.
+- **Attack Protection** : « Enable CAPTCHA protection », fournisseur **Turnstile**, et collez-y la **clé secrète** (Secret Key).
+  C'est ce réglage qui protège réellement : sans lui, un robot peut contourner la page. La clé de site, publique, est déjà dans `configuration.js`.
+  Chez Cloudflare, la liste des noms de domaine du widget doit contenir `sssm.fr`. Ne m'envoyez jamais la clé secrète.
 
 ## 4. Temps réel
 Realtime > Settings : **désactivez « Allow public access »**. Étape indispensable.
@@ -74,6 +76,6 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Clavier et navigation testés sur un vrai iPhone et un vrai Android
 - [ ] Restauration d'une sauvegarde réussie
 - [ ] Responsable de traitement nommé ; charte, confidentialité et conservation légale validées ; mentions légales de sssm.fr corrigées
-- [ ] Politique de confidentialité : mesure d'audience décrite (une ligne par membre et par jour, 61 jours, puis totaux seulement)
+- [ ] Politique de confidentialité : Cloudflare Turnstile cité ; mesure d'audience décrite (une ligne par membre et par jour, 61 jours, puis totaux seulement)
 - [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban

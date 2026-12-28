@@ -9,5 +9,5 @@ q() { psql -h "$D" -p "$P" -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 q -U chef -f "$R/tests/local/faux_supabase.sql"; q -U proprietaire -f "$R"/migrations/*.sql
 q -U proprietaire -c "create function realtime.annonce() returns trigger language plpgsql security definer as \$\$ begin if new.payload is not null then perform pg_notify('banc', json_build_object('topic', new.topic, 'event', new.event, 'payload', new.payload)::text); end if; return new; end \$\$; create trigger annonce after insert on realtime.messages for each row execute function realtime.annonce();"
 [ -d "$I/node_modules" ] || (cd "$I" && npm i --no-audit --no-fund >/dev/null 2>&1)
-node "$I/serveur.mjs" "postgres://proprietaire@localhost:$P/postgres" 8787 "$(dirname "$R")" & S=$!; sleep 2
+CAPTCHA=1 node "$I/serveur.mjs" "postgres://proprietaire@localhost:$P/postgres" 8787 "$(dirname "$R")" & S=$!; sleep 2
 python3 "$1"

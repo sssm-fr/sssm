@@ -16,7 +16,9 @@ def attendre(f,s=6):
 with sync_playwright() as p:
     nav=p.chromium.launch(executable_path=os.environ.get("CHROME","/usr/bin/google-chrome")); errs=[]
     def page(**k):
-        c=nav.new_context(viewport=k.pop("v",{"width":1280,"height":820}),**k); g=c.new_page(); g.on("pageerror",lambda e:errs.append(str(e))); g.on("console",lambda m: m.type=="error" and "status of" not in m.text and "INTERNET_DISCONNECTED" not in m.text and errs.append(m.text)); g.goto(C); g.wait_for_timeout(300); return g
+        c=nav.new_context(viewport=k.pop("v",{"width":1280,"height":820}),**k); c.route("https://challenges.cloudflare.com/**",faux_turnstile); g=c.new_page(); g.on("pageerror",lambda e:errs.append(str(e))); g.on("console",lambda m: m.type=="error" and "status of" not in m.text and "INTERNET_DISCONNECTED" not in m.text and errs.append(m.text)); g.goto(C); g.wait_for_timeout(300); return g
+    # Doublure de Turnstile : Cloudflare n'est pas joignable depuis le banc
+    def faux_turnstile(r): r.fulfill(content_type="text/javascript",body="(()=>{let n=0;const w={};const go=i=>setTimeout(()=>w[i]&&w[i].o.callback('bon-'+crypto.randomUUID()+(++window.__jetons&&'')),350);window.__jetons=0;window.turnstile={render:(z,o)=>{const i='w'+(++n);w[i]={o,z};const d=document.createElement('div');d.className='faux-widget';d.textContent=o.sitekey;z.append(d);go(i);return i},reset:i=>go(i),remove:i=>{w[i]?.z.replaceChildren();delete w[i]}}})()")
     def cap(g,n): O and g.screenshot(path=f"{O}/{n}.png")
     def inscrire(g,code,pseudo,metier):
         g.click(".onglets [data-acces=invitation]"); g.fill("#i-code",code); g.fill("#i-mail",pseudo.lower().replace("é","e")+"@essai.invalid"); g.fill("#i-mdp","motdepasse-long"); g.fill("#i-pseudo",pseudo); g.select_option("#i-metier",metier); g.check("#acces input[type=checkbox]"); g.click("#acces .btn")
@@ -27,8 +29,11 @@ with sync_playwright() as p:
     def voit(g,t): return t in g.inner_text("#fil")
     a=page(); T("visiteur : cinq portes, aucun chiffre",a.locator("#portes .porte").count()==5 and a.locator(".compte").count()==0)
     a.goto(C+"#salons"); a.wait_for_timeout(200); T("visiteur : salons fermés",a.is_visible("#e-verrou")); a.goto(C+"#admin"); a.wait_for_timeout(200); T("visiteur : administration fermée",a.is_visible("#e-verrou")); a.goto(C+"#accueil"); a.wait_for_timeout(200)
+    T("Turnstile : rien n'est chargé pour un simple visiteur",a.evaluate("typeof window.turnstile")=="undefined")
+    a.fill("#c-mail","x@essai.invalid"); T("Turnstile : chargé dès la saisie, avec la bonne clé",attendre(lambda:a.inner_text(".faux-widget").startswith("0x4AAAAAA"))); a.fill("#c-mdp","faux"); a.click("#acces .btn"); T("Turnstile : mauvais mot de passe",attendre(lambda:"incorrect" in a.text_content("#toast")))
+    a.evaluate("document.querySelector('#toast').textContent=''"); a.click("#acces .btn"); T("Turnstile : jeton neuf au second essai",attendre(lambda:"incorrect" in a.text_content("#toast")),a.text_content("#toast"))
     inscrire(a,"CAS-FAUX-FAUX-FAUX","Patron","medecin"); T("invitation fausse refusée",attendre(lambda:"Inscription impossible" in a.text_content("#toast")))
-    code=sql("select prive.premiere_invitation() c")[0]["c"]; a.fill("#i-code",code); a.click("#acces .btn"); a.wait_for_selector("#f-code"); a.fill("#f-code","000000"); a.click("#acces .btn"); T("mauvais code d'e-mail refusé",attendre(lambda:"incorrect" in a.text_content("#toast"))); confirmer(a); cap(a,"methode")
+    code=sql("select prive.premiere_invitation() c")[0]["c"]; a.fill("#i-code",code); a.click("#acces .btn"); a.wait_for_selector("#f-code"); a.click("[data-renvoyer]"); T("Turnstile : renvoi du code protégé",attendre(lambda:"Code renvoyé" in a.text_content("#toast")),a.text_content("#toast")); a.fill("#f-code","000000"); a.click("#acces .btn"); T("mauvais code d'e-mail refusé",attendre(lambda:"incorrect" in a.text_content("#toast"))); confirmer(a); cap(a,"methode")
     sql("select prive.nommer_premier_admin('Patron')"); a.reload(); T("administrateur : La Caserne encore fermée",attendre(lambda:"Vous êtes connecté" in a.inner_text("#acces")))
     a.goto(C+"#salons"); T("arrêt : même l'administrateur ne voit pas les salons",attendre(lambda:"fermée pour le moment" in a.inner_text("#e-verrou")))
     a.click("#e-verrou >> text=Administration"); a.wait_for_selector("#a-code"); a.fill("#a-code","000000"); a.click("#f-mfa .btn"); T("double authentification : mauvais code",attendre(lambda:"Code incorrect" in a.text_content("#toast"))); cap(a,"mfa"); mfa(a)

@@ -43,7 +43,7 @@ const traduire = e => {
   if (/Password should|weak_password/i.test(m) || e?.code === "weak_password") return "Mot de passe trop faible : 12 caractères au minimum.";
   if (/expired|invalid.*(token|otp)|otp/i.test(m)) return "Code incorrect ou expiré.";
   if (/Database error saving new user/i.test(m)) return "Inscription impossible : vérifiez le code d’invitation, ou choisissez un autre pseudonyme.";
-  if (/captcha/i.test(m)) return "Vérification anti-robot à refaire.";
+  if (/captcha/i.test(m) || e?.code === "captcha_failed") return "Vérification anti-robot refusée. Réessayez.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Connexion impossible. Vérifiez votre réseau.";
   if (e?.code === "42501") return "Action refusée.";
   if (e?.code === "P0001" && m.length < 160) return m; // messages rédigés dans la base
@@ -89,12 +89,26 @@ const dessinerFacade = (anime = false) => {
 };
 $("#portes").onclick = e => { const b = e.target.closest("[data-salon]"); if (b) { ici = b.dataset.salon; location.hash = "salons" } };
 
-const zoneCaptcha = () => cfg.captcha ? '<div class="captcha"></div>' : "";
-let jeton = "";
-const poserCaptcha = () => { jeton = ""; const z = $("#acces .captcha"); if (!z) return;
-  const poser = () => window.turnstile?.render(z, { sitekey: cfg.captcha, callback: t => { jeton = t }, "expired-callback": () => { jeton = "" } });
-  if (window.turnstile) poser(); else { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = poser; document.head.append(s) } };
-const opt = o => cfg.captcha ? { ...o, captchaToken: jeton } : o;
+/* Turnstile (anti-robot). Chargé seulement quand on commence à remplir un formulaire : un simple visiteur n'est pas signalé à Cloudflare.
+   Le contrôle réel est fait par Supabase ; un jeton sert une seule fois et vit cinq minutes. */
+const protege = !!cfg.captcha && cfg.captcha.length <= 30; // une clé secrète est plus longue
+if (cfg.captcha && !protege) console.error("La Caserne : la clé Turnstile de configuration.js ressemble à une clé secrète. Retirez-la et renouvelez-la.");
+const zoneCaptcha = () => protege ? '<div class="captcha"></div>' : "";
+let jeton = "", widget = null, charge = null, attentes = [];
+const abandonner = () => { attentes.forEach(a => a("")); attentes = [] };
+const chargerTurnstile = () => charge ||= new Promise((ok, ko) => { if (window.turnstile) return ok(); const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = ok; s.onerror = () => { charge = null; s.remove(); ko() }; document.head.append(s) });
+const retirerCaptcha = () => { if (widget !== null) try { window.turnstile?.remove(widget) } catch {} widget = null; jeton = ""; abandonner() };
+const poserCaptcha = async () => { const z = $("#acces .captcha"); if (!protege || !z || widget !== null || z.dataset.pose) return; z.dataset.pose = "1";
+  try { await chargerTurnstile() } catch { delete z.dataset.pose; return abandonner() } if (!z.isConnected) return;
+  widget = window.turnstile.render(z, { sitekey: cfg.captcha, language: "fr", theme: sombre() ? "dark" : "light", size: "flexible", action: "caserne",
+    callback: t => { if (attentes.length) attentes.shift()(t); else jeton = t }, "expired-callback": () => { jeton = "" }, "error-callback": () => { jeton = ""; abandonner() } }) };
+$("#acces").addEventListener("focusin", e => { if (e.target.closest("form")?.querySelector(".captcha")) poserCaptcha() });
+/* Rend un jeton neuf, en attendant au besoin que la vérification se termine */
+const obtenirJeton = async () => { if (!protege) return ""; let t = jeton; jeton = "";
+  if (!t) { dire("Vérification anti-robot en cours…"); const p = new Promise(r => attentes.push(r)); poserCaptcha(); t = await Promise.race([p, new Promise(r => setTimeout(r, 60000, ""))]) }
+  if (!t) throw { message: "La vérification anti-robot n’a pas abouti. Désactivez un éventuel bloqueur, puis réessayez.", code: "P0001" }; return t };
+const relancerCaptcha = () => { jeton = ""; if (widget !== null) try { window.turnstile.reset(widget) } catch {} };
+const opt = async o => { const t = await obtenirJeton(); return t ? { ...o, captchaToken: t } : o };
 const tete = t => `<p class="aide">Étape ${etape} sur 3</p><h2>${t}</h2>`;
 const champMdp = (id, nouveau) => `<label>Mot de passe<input id="${id}" type="password" required minlength="${nouveau ? 12 : 1}" autocomplete="${nouveau ? "new-password" : "current-password"}">${nouveau ? "<small>12 caractères au minimum.</small>" : ""}</label>`;
 const VUES = {
@@ -104,7 +118,7 @@ const VUES = {
     <label class="coche"><input type="checkbox" id="c-rester">Rester connecté sur cet appareil. À éviter sur un poste partagé.</label>${zoneCaptcha()}<button class="btn">Entrer dans La Caserne</button><button type="button" class="lien" data-acces="oubli">Mot de passe oublié</button></form>`,
   oubli: () => `<form data-f="oubli"><h2>Nouveau mot de passe</h2><p>Nous vous enverrons un code pour en choisir un autre.</p><label>Adresse e-mail<input id="o-mail" type="email" required autocomplete="username" value="${esc(adresse)}"></label>${zoneCaptcha()}<button class="btn">Recevoir un code</button><button type="button" class="lien" data-acces="connexion">Revenir à la connexion</button></form>`,
   nouveau: () => `<form data-f="nouveau"><h2>Choisir un nouveau mot de passe</h2><p>Si un compte existe pour cette adresse, un code vient de partir.</p><label>Code reçu<input id="n-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label>${champMdp("n-mdp", true)}<button class="btn">Enregistrer</button><button type="button" class="lien" data-acces="connexion">Revenir à la connexion</button></form>`,
-  confirmer: () => `<form data-f="confirmer"><h2>Vérifiez votre boîte mail</h2><p>Un code vient de partir vers ${esc(adresse)}. Cette adresse ne sera jamais visible des autres membres.</p><label>Code reçu<input id="f-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label><button class="btn">Confirmer mon adresse</button><button type="button" class="lien" data-renvoyer="1">Renvoyer le code</button></form>`,
+  confirmer: () => `<form data-f="confirmer"><h2>Vérifiez votre boîte mail</h2><p>Un code vient de partir vers ${esc(adresse)}. Cette adresse ne sera jamais visible des autres membres.</p><label>Code reçu<input id="f-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label>${zoneCaptcha()}<button class="btn">Confirmer mon adresse</button><button type="button" class="lien" data-renvoyer="1">Renvoyer le code</button></form>`,
   invitation: () => ETAPES[etape](),
 };
 const ETAPES = {
@@ -130,30 +144,30 @@ const PREUVES = {
 };
 const dessinerAcces = () => {
   const enDemande = compte?.statut === "en_attente", vue = !prete ? "indisponible" : membre() ? "connecte" : acces;
-  $("#acces").innerHTML = VUES[vue]();
+  retirerCaptcha(); $("#acces").innerHTML = VUES[vue]();
   $(".onglets").hidden = !prete || !!compte;
   $$(".onglets button").forEach(b => b.setAttribute("aria-selected", (b.dataset.acces === "invitation") === (acces === "invitation" || acces === "confirmer")));
   const [un, deux] = $$(".cta-tel button"); un.textContent = membre() ? "Entrer dans La Caserne" : enDemande ? "Poursuivre ma demande" : prete ? "Se connecter" : "Devenir candidat"; deux.hidden = !prete || !!compte; $(".cta-tel").classList.toggle("seul", deux.hidden);
-  poserCaptcha(); if (image && $("#masquage")) dessinerMasquage();
+  if (image && $("#masquage")) dessinerMasquage();
 };
 const panneau = v => { $("#e-accueil").toggleAttribute("data-panneau", !!v); $("#e-accueil").scrollTop = 0 };
 $("#e-accueil").addEventListener("click", async e => {
   const b = e.target.closest("[data-ouvre],[data-acces],[data-retour],[data-reprendre],[data-renvoyer]"); if (!b) return; const d = b.dataset;
   if ("ouvre" in d) { if (d.ouvre === "connexion" && compte) { location.hash = "salons"; if (ecran !== "accueil") return; router(); return } if (d.ouvre && !compte) { acces = d.ouvre; etape = 1; dessinerAcces() } return panneau(d.ouvre) }
   if (d.acces) { acces = d.acces; etape = 1 } if (d.retour) { etape = 2; codeMail = false; image = null } if (d.reprendre) image = null;
-  if (d.renvoyer) { await tenter(async () => { const { error } = await sb.auth.resend({ type: "signup", email: adresse, options: opt({}) }); if (error) throw error; dire("Code renvoyé") }, b); return }
+  if (d.renvoyer) { await tenter(async () => { const { error } = await sb.auth.resend({ type: "signup", email: adresse, options: await opt({}) }); if (error) throw error; dire("Code renvoyé") }, b); relancerCaptcha(); return }
   dessinerAcces();
 });
 const FORMS = {
   connexion: async () => { adresse = $("#c-mail").value.trim(); garder("caserne-rester", $("#c-rester").checked ? "1" : null);
-    const { error } = await sb.auth.signInWithPassword({ email: adresse, password: $("#c-mdp").value, options: opt({}) });
-    if (error) { if (error.code === "email_not_confirmed") { acces = "confirmer"; dessinerAcces(); return } if (cfg.captcha) window.turnstile?.reset(); throw error } await entrerApres() },
-  oubli: async () => { adresse = $("#o-mail").value.trim(); const { error } = await sb.auth.resetPasswordForEmail(adresse, opt({})); if (error) throw error; acces = "nouveau"; dessinerAcces() },
+    const { error } = await sb.auth.signInWithPassword({ email: adresse, password: $("#c-mdp").value, options: await opt({}) });
+    if (error) { if (error.code === "email_not_confirmed") { acces = "confirmer"; dessinerAcces(); return } throw error } await entrerApres() },
+  oubli: async () => { adresse = $("#o-mail").value.trim(); const { error } = await sb.auth.resetPasswordForEmail(adresse, await opt({})); if (error) throw error; acces = "nouveau"; dessinerAcces() },
   nouveau: async () => { const mdp = $("#n-mdp").value; const { error } = await sb.auth.verifyOtp({ email: adresse, token: $("#n-code").value.replace(/\s/g, ""), type: "recovery" }); if (error) throw error;
     const r = await sb.auth.updateUser({ password: mdp }); if (r.error) throw r.error; await sb.auth.signOut({ scope: "others" }); dire("Mot de passe modifié"); await entrerApres() },
   compte: async () => { adresse = $("#i-mail").value.trim();
-    const { error } = await sb.auth.signUp({ email: adresse, password: $("#i-mdp").value, options: opt({ data: { pseudo: $("#i-pseudo").value.trim(), metier: $("#i-metier").value, code: $("#i-code").value.trim(), charte: "oui" } }) });
-    if (error) { if (cfg.captcha) window.turnstile?.reset(); throw error } acces = "confirmer"; dessinerAcces() },
+    const { error } = await sb.auth.signUp({ email: adresse, password: $("#i-mdp").value, options: await opt({ data: { pseudo: $("#i-pseudo").value.trim(), metier: $("#i-metier").value, code: $("#i-code").value.trim(), charte: "oui" } }) });
+    if (error) { throw error } acces = "confirmer"; dessinerAcces() },
   confirmer: async () => { const { error } = await sb.auth.verifyOtp({ email: adresse, token: $("#f-code").value.replace(/\s/g, ""), type: "signup" }); if (error) throw error; await entrerApres() },
   methode: async f => { methode = new FormData(f).get("methode"); etape = 3; dessinerAcces() },
   mail: async () => { const { data: s } = await sb.auth.getSession(); const r = await fetch(`${cfg.url}/functions/v1/code-institutionnel`, { method: "POST", headers: { apikey: cfg.cle, Authorization: `Bearer ${s.session?.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ adresse: $("#m-mail").value.trim() }) });
@@ -164,7 +178,7 @@ const FORMS = {
   parrain: async () => { await rpc("demander_par_parrainage", { p_code: $("#p-code").value }); await deposee() },
 };
 const deposee = async () => { etape = 1; await relireCompte(); location.hash = "salons"; router() };
-$("#acces").onsubmit = e => { e.preventDefault(); const f = e.target; if (prete) tenter(() => FORMS[f.dataset.f](f), f.querySelector(".btn")) };
+$("#acces").onsubmit = e => { e.preventDefault(); const f = e.target; if (prete) tenter(() => FORMS[f.dataset.f](f), f.querySelector(".btn")).then(() => { if (f.isConnected) relancerCaptcha() }) }; // un jeton consommé ne resservira pas
 
 /* Photo : redessinée dans la page (les métadonnées, dont la position GPS, disparaissent), zones noircies avant l'envoi */
 $("#acces").onchange = async e => { if (e.target.id !== "k-fichier" || !e.target.files[0]) return; try { image = await createImageBitmap(e.target.files[0], { imageOrientation: "from-image" }) } catch { return dire("Photo illisible. Essayez un JPEG ou une capture d’écran.") } dessinerAcces() };

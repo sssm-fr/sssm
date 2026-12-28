@@ -289,6 +289,7 @@ dialog .coche{padding:7px 0;align-items:center}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Application réelle */
+.captcha{min-height:65px} /* place réservée : le bouton ne bouge pas quand le widget arrive */
 .cache{position:absolute;width:0;height:0}
 .theme-flottant{position:fixed;right:10px;top:8px;z-index:8;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--fond);border:1px solid var(--trait)}
 .theme-flottant svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
