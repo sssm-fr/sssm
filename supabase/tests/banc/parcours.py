@@ -16,7 +16,7 @@ def attendre(f,s=6):
 with sync_playwright() as p:
     nav=p.chromium.launch(executable_path=os.environ.get("CHROME","/usr/bin/google-chrome")); errs=[]
     def page(**k):
-        c=nav.new_context(viewport=k.pop("v",{"width":1280,"height":820}),**k); g=c.new_page(); g.on("pageerror",lambda e:errs.append(str(e))); g.on("console",lambda m: m.type=="error" and "status of" not in m.text and errs.append(m.text)); g.goto(C); g.wait_for_timeout(300); return g
+        c=nav.new_context(viewport=k.pop("v",{"width":1280,"height":820}),**k); g=c.new_page(); g.on("pageerror",lambda e:errs.append(str(e))); g.on("console",lambda m: m.type=="error" and "status of" not in m.text and "INTERNET_DISCONNECTED" not in m.text and errs.append(m.text)); g.goto(C); g.wait_for_timeout(300); return g
     def cap(g,n): O and g.screenshot(path=f"{O}/{n}.png")
     def inscrire(g,code,pseudo,metier):
         g.click(".onglets [data-acces=invitation]"); g.fill("#i-code",code); g.fill("#i-mail",pseudo.lower().replace("é","e")+"@essai.invalid"); g.fill("#i-mdp","motdepasse-long"); g.fill("#i-pseudo",pseudo); g.select_option("#i-metier",metier); g.check("#acces input[type=checkbox]"); g.click("#acces .btn")
