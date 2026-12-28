@@ -15,4 +15,6 @@ select controle, resultat from (
   union all select 11, 'Traces de sécurité, dont comptes supprimés ou acteur non identifié', (select count(*) || ', dont ' || count(*) filter (where not exists (select 1 from auth.users u where u.id::text = a.payload ->> 'actor_id')) from auth.audit_log_entries a)
   union all select 12, 'Tâches automatiques en échec depuis une heure (attendu 0)', count(*)::text from cron.job_run_details where status = 'failed' and start_time > now() - interval '1 hour'
   union all select 13, 'Appels de fonctions en échec depuis une heure (attendu 0)', count(*)::text from net._http_response where created > now() - interval '1 hour' and (status_code is distinct from 200)
+  union all select 14, 'Dossiers de preuves en cours, prochaine échéance', count(*) || coalesce(', ' || to_char(min(expire_le) at time zone 'Europe/Paris', 'DD/MM/YYYY'), '') from prive.dossiers_preuves where expire_le > now()
+  union all select 15, 'Dossiers de preuves échus depuis plus de 20 minutes (attendu 0)', count(*)::text from prive.dossiers_preuves where expire_le < now() - interval '20 minutes'
 ) x order by n;

@@ -269,6 +269,51 @@ select essai.vaut('J3b ni copie dans les identités', $q$ select count(*) from a
 select essai.vaut('J3c mais ses traces de sécurité sont conservées', $q$ select count(*) from auth.audit_log_entries where payload ->> 'actor_id' = essai.v('Alice') $q$, '1');
 update prive.comptes set cree_le = now() - interval '3 days' where id = essai.v('Emma')::uuid; select prive.purger(); select essai.vaut('J4 compte jamais confirmé effacé', $q$ select count(*) from auth.users where id = essai.v('Emma')::uuid $q$, '0');
 
+-- P. Signalements, décisions et preuves après un départ
+select essai.comme('maitre'); update prive.comptes set statut = 'verifie', moderateur = true where id = essai.v('David')::uuid;
+insert into public.messages (salon_id, auteur_id, texte) select essai.v('cafe')::uuid, essai.v('Filleul')::uuid, 'voisin ' || g from generate_series(1, 8) g;
+insert into public.messages (salon_id, auteur_id, texte) values (essai.v('cafe')::uuid, essai.v('David')::uuid, 'propos à garder'); insert into essai.v select 'mD', max(id)::text from public.messages;
+insert into public.messages (salon_id, auteur_id, texte) values (essai.v('pharma')::uuid, essai.v('Filleul')::uuid, 'autre salon'), (essai.v('cafe')::uuid, essai.v('Filleul')::uuid, 'après');
+insert into essai.v select 'mF', max(id)::text from public.messages;
+delete from prive.compteurs where user_id in (essai.v('Filleul')::uuid, essai.v('Habile')::uuid);
+select essai.comme('Filleul'); select essai.passe('P1 signaler', $q$ select signaler(essai.v('mD')::bigint, 'propos') $q$); select essai.comme('Habile'); select signaler(essai.v('mF')::bigint, 'spam');
+select essai.comme('maitre'); insert into essai.v select 'sD', id::text from prive.signalements where message_id = essai.v('mD')::bigint; insert into essai.v select 'sF', id::text from prive.signalements where message_id = essai.v('mF')::bigint;
+select essai.comme('David', 'aal2'); select essai.passe('P2 décision prise par un modérateur', $q$ select traiter_signalement(essai.v('sF')::bigint, false) $q$);
+select essai.refuse('P3 un modérateur ne préserve pas', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai') $q$, 'refusé');
+select essai.comme('Patron', 'aal1'); select essai.refuse('P4 administrateur sans double authentification', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai') $q$, 'refusé');
+select essai.comme('Patron', 'aal2');
+select essai.refuse('P5 sans finalité définie', $q$ select preserver_signalement(essai.v('sD')::bigint, 'curiosité', 'incident essai') $q$, 'check'); select essai.refuse('P6 sans motif', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', '') $q$, 'check');
+select essai.refuse('P7 adresse dans le motif', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'voir a@b.fr') $q$, 'check'); select essai.refuse('P8 durée illimitée', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai', 3650) $q$, '180 jours');
+select essai.refuse('P9 conversation entière', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai', 90, 500) $q$, '5 au maximum'); select essai.refuse('P10 message non signalé', $q$ select preserver_signalement(-1, 'propos', 'incident essai') $q$, 'refusé');
+select essai.passe('P11 préserver, avec trois voisins', $q$ insert into essai.v select 'd1', preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai', 90, 3) $q$); select essai.refuse('P12 pas deux fois', $q$ select preserver_signalement(essai.v('sD')::bigint, 'propos', 'incident essai') $q$, 'déjà');
+select essai.vaut('P13 contenu : le signalé, trois avant, un après, un seul salon', $q$ select string_agg(texte, ',') from consulter_preuve(essai.v('d1')::bigint, 'contrôle essai') $q$, 'voisin 6,voisin 7,voisin 8,propos à garder,après');
+select essai.refuse('P14 consulter sans motif', $q$ select * from consulter_preuve(essai.v('d1')::bigint, '') $q$, 'motif');
+select essai.comme('David'); select essai.passe('P15 la personne signalée supprime son compte', 'select supprimer_mon_compte()');
+select essai.comme('Patron', 'aal2');
+select essai.vaut('P16 le signalement reste, sans pseudonyme', $q$ select auteur || '|' || texte from lister_signalements() where id = essai.v('sD')::bigint $q$, 'Ancien membre ' || left(essai.v('David'), 8) || '|propos à garder');
+select essai.vaut('P17 l’auteur de la décision reste distinguable', $q$ select acteur from lister_journal() where action = 'signalement classé' order by le desc, (acteur like 'Ancien%') desc limit 1 $q$, 'Ancien membre ' || left(essai.v('David'), 8));
+select essai.vaut('P18 la preuve reste, intacte', $q$ select count(*) || '/' || bool_and(intacte) from consulter_preuve(essai.v('d1')::bigint, 'contrôle essai') $q$, '5/true');
+select essai.comme('maitre'); select essai.vaut('P19 référence gardée, lien au compte rompu', $q$ select (auteur_id is null and auteur_ref = essai.v('David')::uuid)::text from prive.signalements where id = essai.v('sD')::bigint $q$, 'true');
+select essai.vaut('P20 consultations inscrites au journal', $q$ select count(*) from prive.journal where action = 'preuve consultée' and detail like 'dossier ' || essai.v('d1') || ' :%' $q$, '2');
+select essai.refuse('P21 preuve non modifiable', $q$ update prive.preuves set texte = 'faux' where dossier = essai.v('d1')::bigint $q$, 'ne se modifie pas');
+do $$ declare r text; begin foreach r in array array['anon', 'Filleul', 'Habile'] loop perform essai.comme(r, 'aal2');
+  perform essai.refuse('P22 tables de preuves fermées : ' || r, 'select * from prive.preuves', 'permission'); perform essai.refuse('P23 consulter : ' || r, $q$ select * from consulter_preuve(essai.v('d1')::bigint, 'curiosité') $q$); perform essai.refuse('P24 lister : ' || r, 'select * from lister_preuves()');
+  perform essai.refuse('P25 clore : ' || r, $q$ select clore_preuve(essai.v('d1')::bigint, 'curiosité') $q$); perform essai.refuse('P26 prolonger : ' || r, $q$ select prolonger_preuve(essai.v('d1')::bigint, 30, 'curiosité') $q$); end loop; end $$;
+-- Passé 7 jours : les messages ordinaires disparaissent, la preuve reste jusqu'à son terme
+select essai.comme('maitre'); update public.messages set cree_le = now() - interval '31 days' where essai.a_nous(auteur_id); select prive.purger();
+select essai.vaut('P27 messages ordinaires effacés, preuve gardée', $q$ select (select count(*) from public.messages where essai.a_nous(auteur_id)) || '/' || (select count(*) from prive.preuves where dossier = essai.v('d1')::bigint) $q$, '0/5');
+select essai.comme('Patron', 'aal2'); select essai.passe('P28 prolonger avec un motif', $q$ select prolonger_preuve(essai.v('d1')::bigint, 180, 'enquête en cours') $q$);
+select essai.comme('maitre'); select essai.vaut('P29 nouvelle échéance', $q$ select (expire_le = now() + interval '180 days')::text from prive.dossiers_preuves where id = essai.v('d1')::bigint $q$, 'true');
+update prive.dossiers_preuves set ouvert_le = now() - interval '2 days', expire_le = now() - interval '1 second' where id = essai.v('d1')::bigint;
+select essai.comme('Patron', 'aal2'); select essai.refuse('P30 dossier expiré illisible aussitôt', $q$ select * from consulter_preuve(essai.v('d1')::bigint, 'contrôle essai') $q$, 'refusé');
+select essai.comme('maitre'); select prive.purger(); select essai.vaut('P31 dossier expiré effacé, pièces comprises', $q$ select (select count(*) from prive.dossiers_preuves where id = essai.v('d1')::bigint) + (select count(*) from prive.preuves where dossier = essai.v('d1')::bigint) $q$, '0');
+select essai.comme('Patron', 'aal2'); select essai.passe('P31b préserver de nouveau', $q$ insert into essai.v select 'd2', preserver_signalement(essai.v('sD')::bigint, 'securite', 'incident essai', 30, 5) $q$); select essai.vaut('P32 message déjà effacé : la copie du signalement suffit', $q$ select pieces from lister_preuves() where id = essai.v('d2')::bigint $q$, '1');
+select essai.passe('P33 clore avant terme', $q$ select clore_preuve(essai.v('d2')::bigint, 'incident clos') $q$); select essai.vaut('P34 effacée, trace gardée au journal', $q$ select (select count(*) from lister_preuves() where id = essai.v('d2')::bigint) || '/' || (select count(*) from lister_journal() where action = 'preuve effacée' and detail like 'dossier ' || essai.v('d2') || ' :%') $q$, '0/1');
+-- Durées des signalements
+select essai.comme('maitre'); insert into prive.signalements (auteur_id, salon, texte, motif, decision, traite_le, cree_le) select essai.v('Filleul')::uuid, 'essai', t, 'spam', d, now() - a, now() - a from (values ('classé 20 j', 'restaure', interval '20 days'), ('classé 31 j', 'restaure', '31 days'), ('retiré 5 mois', 'retire', '5 months'), ('retiré 7 mois', 'retire', '7 months'), ('attente 5 mois', null, '5 months'), ('attente 7 mois', null, '7 months')) x(t, d, a);
+update prive.signalements set traite_le = null where decision is null and salon = 'essai'; select prive.purger();
+select essai.vaut('P35 durées des signalements', $q$ select string_agg(texte, ',' order by texte) from prive.signalements where salon = 'essai' $q$, 'attente 5 mois,classé 20 j,retiré 5 mois');
+
 -- L. Statistiques agrégées
 -- Sur une journée de 2001 : aucune activité réelle ne s'y mélange
 select essai.comme('maitre'); 
@@ -319,6 +364,7 @@ select essai.vaut('T12 renouvellement de session : 20 jours gardé, 31 jours eff
 select essai.vaut('T13 incident : période préservée au-delà d’un an', $q$ select essai.reste('gel_tout') $q$, '1'); select essai.vaut('T14 incident : compte visé préservé, les autres effacés', $q$ select essai.reste('gel_compte') || essai.reste('gel_autre') $q$, '10');
 select essai.vaut('T15 incident : journal applicatif préservé', $q$ select string_agg(detail, ',') from prive.journal where action = 'essai' $q$, 'conservé');
 select prive.lever_preservation(essai.v('g1')::bigint), prive.lever_preservation(essai.v('g2')::bigint); select prive.purger_traces(); select prive.purger();
+select essai.vaut('T15b préservation : toujours une date de fin', $q$ select count(*) from prive.preservations where expire_le is null or expire_le > now() + interval '181 days' $q$, '0');
 select essai.vaut('T16 levée : l’effacement normal reprend', $q$ select essai.reste('gel_tout') || essai.reste('gel_compte') || (select count(*) from prive.journal where action = 'essai') $q$, '000');
 select essai.vaut('T17 préservations inscrites au journal', $q$ select count(*) from prive.journal where action in ('traces préservées', 'préservation levée') and le = now() $q$, '4');
 select essai.refuse('T18 consulter sans motif', $q$ select * from prive.consulter_traces('', now() - interval '1 year') $q$, 'motif');

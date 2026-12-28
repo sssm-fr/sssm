@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (361 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (408 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -95,7 +95,11 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] E-mails reçus sur au moins deux messageries de SDIS
 - [ ] Clavier et navigation testés sur un vrai iPhone et un vrai Android
 - [ ] Restauration d'une sauvegarde réussie
-- [ ] Responsable de traitement nommé ; charte, confidentialité et conservation légale validées ; mentions légales de sssm.fr corrigées
+- [ ] Responsable de traitement nommé ; charte et politique de confidentialité validées ; mentions légales de sssm.fr corrigées
+- [ ] **BLOQUANT : version de la charte acceptée enregistrée pour chaque compte**, en plus de la date. Nouvelle acceptation demandée quand le texte change, y compris aux comptes créés pendant les essais
+- [ ] **BLOQUANT : durées de conservation validées juridiquement, par écrit** (tableau ci-dessous). Question à trancher : La Caserne relève-t-elle des obligations des hébergeurs (LCEN, article 6 ; décrets n° 2021-1362 et 2021-1363) ? Tant que ce point n'est pas validé, La Caserne reste fermée
+- [ ] Membres informés, avant l'inscription, de ce qui est gardé après leur départ : signalements, preuves d'incident, traces de sécurité, avec finalités et durées
+- [ ] Personne chargée des dossiers de preuves désignée ; conduite à tenir en cas de demande d'une autorité
 - [ ] Politique de confidentialité : Cloudflare Turnstile cité ; mesure d'audience décrite (une ligne par membre et par jour, 61 jours, puis totaux seulement)
 - [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban
@@ -106,7 +110,10 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 | --- | --- | --- | --- | --- |
 | A. Données redondantes | `auth.identities` | copie du pseudonyme, de la profession, du code et de l'accord à la charte | jamais enregistrées | sans objet |
 | B. Traces de sécurité | `auth.audit_log_entries` | connexions réussies, mots de passe, double authentification, comptes ; adresse e-mail, adresse IP pour certains événements | 6 mois ; 30 jours pour le renouvellement automatique de session | conservées jusqu'à leur terme |
-| C. Journal applicatif | `prive.journal` | décisions de l'équipe | 1 an | conservé, mais l'auteur devient anonyme |
+| C. Journal applicatif | `prive.journal` | décisions de l'équipe, lectures des preuves et des traces | 1 an | conservé, l'auteur devient « Ancien membre » suivi d'une référence |
+| Signalements | `prive.signalements` | copie du message signalé, motif, décision | classé sans suite : 30 jours ; retiré : 6 mois ; non traité : 6 mois | conservés jusqu'à leur terme, sans pseudonyme |
+| Preuves d'incident | `prive.dossiers_preuves`, `prive.preuves` | message signalé et dix voisins au plus, finalité, motif | 90 jours par défaut, 180 au maximum, prolongeables avec un motif | conservées jusqu'à leur terme, sans pseudonyme |
+| Messages ordinaires | `public.messages` | conversations | 7 jours | effacés aussitôt |
 | Preuve de la charte | `prive.comptes.charte_acceptee_le` | date d'acceptation | vie du compte | effacée avec le compte |
 
 En cas d'incident, dans SQL Editor, sans nom ni adresse dans le motif :
@@ -114,7 +121,11 @@ En cas d'incident, dans SQL Editor, sans nom ni adresse dans le motif :
 - Consulter, avec inscription au journal : `select * from prive.consulter_traces('incident 2027-01', '2027-01-10');`
 - Lever : `select prive.lever_preservation(1);`
 
-La préservation ne couvre ni les messages (7 jours), ni les signalements, ni les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
+Une préservation dure 180 jours, prolongeables : `select prive.prolonger_preservation(1, 90, 'motif');`. Elle couvre aussi les signalements de la période.
+
+**Correctif n° 3, preuves** : `migrations/20261228190000_preuves.sql`, après le n° 2. Retour en arrière : `retour_preuves.sql`. Usage courant : Administration > Signalements > « Préserver la preuve », puis Administration > Preuves. Réservé aux administrateurs, avec double authentification ; un modérateur n'y a pas accès. Les messages non signalés ne peuvent pas être préservés.
+
+Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
 
 
 **Codes affichés dans SQL Editor.** Une colonne étroite tronque le code à l'affichage : élargissez-la, ou copiez la cellule entière. `CAS-` est suivi de trois groupes de quatre caractères.
