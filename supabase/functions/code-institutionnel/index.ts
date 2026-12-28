@@ -3,9 +3,9 @@
 // Secrets à créer : BREVO_API_KEY, CASERNE_HMAC (32 caractères aléatoires au moins), CASERNE_EXPEDITEUR.
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 
-const ORIGINE = "https://sssm.fr";
-const ENTETES = { "Access-Control-Allow-Origin": ORIGINE, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Vary": "Origin", "Content-Type": "application/json" };
-const repondre = (statut: number, message: string) => new Response(JSON.stringify({ message }), { status: statut, headers: ENTETES });
+// CASERNE_ORIGINE_TEST (facultatif) : adresse complète de la page d'essai. À supprimer après les essais.
+const ORIGINES = ["https://sssm.fr", Deno.env.get("CASERNE_ORIGINE_TEST") ?? ""].filter(Boolean);
+const ENTETES = { "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Vary": "Origin", "Content-Type": "application/json" };
 
 // Boîtes partagées : elles ne prouvent rien sur une personne
 const PARTAGEES = /^(contact|accueil|info|infos|secretariat|courrier|direction|recrutement|rh|sssm|ssm|sdis|sante|medical|infirmerie|pharmacie|pui|formation|codis|cta|cis|centre|garde|standard|communication|admin|webmaster|postmaster|no-?reply|support|service|groupement|etat-?major)([._-]|\d|$)/;
@@ -25,7 +25,9 @@ const cleServeur = () => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SEC
 const signalerBrevo = async (r: Response | null) => { const t = r ? await r.text().catch(() => "") : ""; console.error("Brevo a refusé l'envoi", r?.status ?? "réseau", /unrecogni[sz]ed IP/i.test(t) ? "IP inconnue : désactiver le blocage dans Brevo > Security > Authorized IPs" : ""); };
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: ENTETES });
+  const o = req.headers.get("Origin") ?? "", entetes = { ...ENTETES, "Access-Control-Allow-Origin": ORIGINES.includes(o) ? o : ORIGINES[0] };
+  const repondre = (statut: number, message: string) => new Response(JSON.stringify({ message }), { status: statut, headers: entetes });
+  if (req.method === "OPTIONS") return new Response(null, { headers: entetes });
   if (req.method !== "POST") return repondre(405, "Méthode refusée");
   const secret = Deno.env.get("CASERNE_HMAC") ?? "", brevo = Deno.env.get("BREVO_API_KEY") ?? "";
   if (secret.length < 32 || !brevo) return repondre(500, "Service non configuré");

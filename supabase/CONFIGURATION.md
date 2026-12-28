@@ -65,11 +65,19 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
 4. Relancez `tests/securite.sql` : toujours 0 échec.
 
-## 8. Premier administrateur (après essai de la page)
-1. SQL Editor : `select prive.premiere_invitation();` donne un code valable deux jours.
-2. Inscrivez-vous avec ce code et confirmez votre e-mail.
-3. SQL Editor : `select prive.nommer_premier_admin('VotrePseudo');`
-4. Connectez-vous et activez la double authentification. Les commandes d'administration restent bloquées tant que ce n'est pas fait.
+## 8. Page d'essai et premier administrateur
+**Page d'essai**, provisoire, hors de sssm.fr :
+1. Netlify > Add new site > Deploy manually : déposez le dossier décompressé de `la-caserne-essai.zip`. Choisissez un nom de site peu devinable.
+2. Cloudflare > Turnstile > votre widget : ajoutez ce nom de domaine (`xxxx.netlify.app`).
+3. Supabase > Edge Functions > Secrets : créez `CASERNE_ORIGINE_TEST` avec l'adresse complète, sans barre finale (`https://xxxx.netlify.app`).
+
+**Administrateur** :
+1. Supabase > Authentication : autorisez temporairement les nouvelles inscriptions. La base exige toujours une invitation.
+2. Suivez `premier_administrateur.sql`, étapes A, B et C.
+3. Rechargez la page, ouvrez Administration et activez la double authentification.
+4. Désactivez de nouveau les inscriptions dans Supabase.
+
+Après les essais : supprimez le site d'essai, son domaine dans Turnstile et le secret `CASERNE_ORIGINE_TEST`.
 
 À ce stade La Caserne est **fermée** : `ouvert` et `inscriptions_ouvertes` valent `false`. `ouvert` sert aussi d'arrêt d'urgence :
 il coupe les conversations pour tous, équipe comprise, et laisse l'administration accessible.
