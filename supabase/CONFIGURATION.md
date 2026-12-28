@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (322 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (325 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -100,8 +100,10 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Droits « Modération » et « Vérification » attribués séparément ; deux personnes habilitées, avec double authentification
 - [ ] Accord explicite du Dr Beikbaghban
 
-**À corriger avant la bêta.** Supabase Auth recopie les données d'inscription (pseudonyme, métier, code d'invitation déjà consommé) dans `auth.identities.identity_data`. La base vide `raw_user_meta_data`, pas cette copie : il faut l'effacer aussi.
+**Correctif n° 2, confidentialité** (`migrations/20261228180000_confidentialite_auth.sql`) : n'écrit plus le pseudonyme, la profession, le code ni l'accord à la charte dans `auth.identities`, et limite `auth.audit_log_entries` (e-mail, adresse IP) à 30 jours, avec effacement au départ d'un membre. Réglage complémentaire facultatif : Authentication > Audit Logs > ne plus écrire le journal dans la base. Les journaux de la plateforme Supabase restent hors de portée du SQL : à mentionner dans la politique de confidentialité.
 
 **Codes affichés dans SQL Editor.** Une colonne étroite tronque le code à l'affichage : élargissez-la, ou copiez la cellule entière. `CAS-` est suivi de trois groupes de quatre caractères.
 
 **Contrôle du compte administrateur** : `verifier_administrateur.sql`, en lecture seule. Attendu : douze lignes « OK » tant que La Caserne est fermée.
+
+**Pendant les essais réels** : `controle_essais.sql`, en lecture seule, montre l'état des comptes, fichiers, e-mails et tâches.

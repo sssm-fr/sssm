@@ -24,6 +24,8 @@ select cron.schedule('caserne-purge', '*/10 * * * *', 'select prive.purger()');
 -- Les fonctions ne sont appelées que s'il y a du travail
 select cron.schedule('caserne-justificatifs', '*/10 * * * *', $$select prive.appeler('effacer-justificatifs') where exists (select 1 from public.serveur_fichiers_a_effacer())$$);
 select cron.schedule('caserne-courriels', '* * * * *', $$select prive.appeler('envoyer-courriels') where exists (select 1 from prive.courriels where pas_avant <= now() and essais < 5)$$);
+-- Traces d'Auth : 30 jours au plus, et rien pour un compte disparu (correctif n° 2)
+select cron.schedule('caserne-journal-auth', '37 3 * * *', 'select prive.purger_journal_auth()');
 -- Le journal de pg_cron grossit sans limite : on garde 3 jours
 select cron.schedule('caserne-journal-cron', '17 3 * * *', $$delete from cron.job_run_details where end_time < now() - interval '3 days'$$);
 

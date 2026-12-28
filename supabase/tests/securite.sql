@@ -28,6 +28,7 @@ select prive.purger();
 create table essai.avant (nom text, ligne text);
 create function essai.empreintes() returns table (nom text, ligne text) language plpgsql as $$ declare t text; begin
   return query select 'auth.users'::text, md5(concat_ws('|', j ->> 'id', j ->> 'email', j ->> 'encrypted_password', j ->> 'email_confirmed_at', j ->> 'raw_user_meta_data')) from (select to_jsonb(u) j from auth.users u) x;
+  return query select 'auth.identities'::text, md5(i.id || i.identity_data::text) from auth.identities i;
   -- Hors compteurs et réglages, que les tests font varier avant l'annulation finale
   for t in select format('%I.%I', schemaname, tablename) from pg_tables where (schemaname = 'prive' and tablename not in ('reglages','stats_jour','stats_salon','frequentation','presences','courriels'))
       or (schemaname = 'public' and tablename in ('profils','salons','messages','blocages')) loop
@@ -43,6 +44,9 @@ create function essai.passe(nom text, q text) returns void language plpgsql as $
   begin execute q; insert into essai.resultats (ok, nom) values (true, nom); exception when others then insert into essai.resultats (ok, nom, detail) values (false, nom, sqlstate || ' ' || sqlerrm); end; end $$;
 create function essai.inscrire(p text, p_code text, p_metier text default 'infirmier', p_confirme boolean default true, p_charte text default 'oui') returns void language plpgsql as $$ declare u uuid := gen_random_uuid(); begin
   insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', u || '@essai.invalid', jsonb_build_object('pseudo', p || essai.v('suffixe'), 'metier', p_metier, 'code', p_code, 'charte', p_charte), case when p_confirme then now() end);
+  -- Comme Supabase Auth : l'identité reçoit une copie de tout ce que la page a transmis, et le journal reçoit l'adresse
+  insert into auth.identities (provider_id, user_id, provider, identity_data, last_sign_in_at, created_at, updated_at) values (u::text, u, 'email', jsonb_build_object('sub', u, 'email', u || '@essai.invalid', 'email_verified', false, 'pseudo', p, 'metier', p_metier, 'code', p_code, 'charte', p_charte), now(), now(), now());
+  insert into auth.audit_log_entries (id, payload, created_at) values (gen_random_uuid(), json_build_object('actor_id', u, 'actor_username', u || '@essai.invalid', 'action', 'user_confirmation_requested'), now());
   insert into essai.v values (p, u) on conflict (cle) do update set val = excluded.val; end $$;
 -- Vrai pour un compte créé par ces tests
 create function essai.a_nous(p uuid) returns boolean language sql stable as $$ select exists (select 1 from essai.v where val = p::text) $$;
@@ -74,6 +78,9 @@ select essai.inscrire('Patron', essai.v('c0'), 'medecin');
 select essai.refuse('A3 invitation réutilisée', $q$ select essai.inscrire('Intrus', essai.v('c0')) $q$, 'Invitation');
 select essai.vaut('A4 inscrit = en attente', $q$ select statut from prive.comptes where id = essai.v('Patron')::uuid $q$, 'en_attente');
 select essai.vaut('A5 code et pseudonyme absents du compte Auth', $q$ select raw_user_meta_data::text from auth.users where id = essai.v('Patron')::uuid $q$, '{}');
+select essai.vaut('A5b copie d’identité : ni pseudonyme, ni profession, ni code', $q$ select string_agg(k, ',' order by k) from auth.identities, jsonb_object_keys(identity_data) k where user_id = essai.v('Patron')::uuid $q$, 'email,email_verified,sub');
+update auth.identities set identity_data = identity_data || '{"email_verified": true, "pseudo": "x", "code": "x"}' where user_id = essai.v('Patron')::uuid;
+select essai.vaut('A5c ni après la confirmation de l’e-mail', $q$ select string_agg(k, ',' order by k) from auth.identities, jsonb_object_keys(identity_data) k where user_id = essai.v('Patron')::uuid and identity_data ->> 'email_verified' = 'true' $q$, 'email,email_verified,sub');
 do $$ begin if essai.v('admin_reel') = 'false' then perform essai.passe('A6 premier administrateur', $q$ select prive.nommer_premier_admin('Patron' || essai.v('suffixe')) $q$);
   else perform essai.refuse('A6 administrateur réel présent : plus d’invitation de fondateur', $q$ select prive.premiere_invitation() $q$, 'existe déjà'); end if; end $$;
 select essai.refuse('A7 second « premier administrateur »', $q$ select prive.nommer_premier_admin('Patron' || essai.v('suffixe')) $q$, 'existe déjà');
@@ -255,6 +262,7 @@ do $$ begin if essai.v('admin_reel') = 'false' then perform essai.comme('Patron'
   else perform essai.vaut('J1 dernier administrateur ne part pas (règle présente)', $q$ select (prosrc ~ 'where administrateur\) = 1 then\s+raise exception')::text from pg_proc where oid = 'public.supprimer_mon_compte()'::regprocedure $q$, 'true'); end if; end $$;
 select essai.comme('Alice'); select essai.passe('J2 supprimer son compte', 'select supprimer_mon_compte()'); select essai.comme('maitre');
 select essai.vaut('J3 plus aucune trace', $q$ select (select count(*) from auth.users where id = essai.v('Alice')::uuid) + (select count(*) from public.messages where auteur_id = essai.v('Alice')::uuid) + (select count(*) from prive.verifications where user_id = essai.v('Alice')::uuid) $q$, '0');
+select essai.vaut('J3b ni identité, ni trace dans le journal d’Auth', $q$ select (select count(*) from auth.identities where user_id = essai.v('Alice')::uuid) + (select count(*) from auth.audit_log_entries where payload ->> 'actor_id' = essai.v('Alice')) $q$, '0');
 update prive.comptes set cree_le = now() - interval '3 days' where id = essai.v('Emma')::uuid; select prive.purger(); select essai.vaut('J4 compte jamais confirmé effacé', $q$ select count(*) from auth.users where id = essai.v('Emma')::uuid $q$, '0');
 
 -- L. Statistiques agrégées
@@ -287,8 +295,8 @@ select essai.vaut('K9 espace justificatifs privé', $q$ select public::text from
 
 -- Z. Les lignes présentes avant l'essai sont toutes là, à l'identique
 select essai.comme('maitre'); create table essai.apres as select * from essai.empreintes();
-select essai.vaut('Z1 comptes réels intacts', $q$ select string_agg(distinct nom, ', ') from (select * from essai.avant except all select * from essai.apres) x where nom in ('auth.users','prive.comptes','public.profils') $q$, null);
-select essai.vaut('Z2 autres données réelles intactes', $q$ select string_agg(distinct nom, ', ') from (select * from essai.avant except all select * from essai.apres) x where nom not in ('auth.users','prive.comptes','public.profils') $q$, null);
+select essai.vaut('Z1 comptes réels intacts', $q$ select string_agg(distinct nom, ', ') from (select * from essai.avant except all select * from essai.apres) x where nom in ('auth.users','auth.identities','prive.comptes','public.profils') $q$, null);
+select essai.vaut('Z2 autres données réelles intactes', $q$ select string_agg(distinct nom, ', ') from (select * from essai.avant except all select * from essai.apres) x where nom not in ('auth.users','auth.identities','prive.comptes','public.profils') $q$, null);
 
 select count(*) filter (where ok) as reussis, count(*) filter (where not ok) as echecs, count(*) filter (where ok is null) as a_refaire,
   coalesce(string_agg(case when ok is null then 'À refaire après une première connexion : ' || nom else 'ÉCHEC ' || nom || ' [' || coalesce(detail, '') || ']' end, E'\n' order by n) filter (where ok is not true), 'Tout est conforme') as details from essai.resultats;
