@@ -1,5 +1,7 @@
 -- La Caserne : tests de sécurité. Tout se passe dans une transaction ANNULÉE à la fin : rien n'est conservé.
--- À lancer dans un projet neuf, avant toute inscription réelle. Résultat attendu : 0 échec.
+-- À lancer avant toute inscription réelle. Résultat attendu : 0 échec.
+-- « a_refaire » : contrôles impossibles tant que Supabase n'a pas créé la partition temps réel du jour, ce qu'il fait
+-- à la première connexion d'un navigateur. Ils ne comptent ni comme réussis, ni comme échoués.
 begin;
 create schema essai; grant usage on schema essai to anon, authenticated, service_role;
 create table essai.resultats (n int generated always as identity, ok boolean, nom text, detail text); grant all on essai.resultats to anon, authenticated, service_role;
@@ -22,6 +24,18 @@ create function essai.passe(nom text, q text) returns void language plpgsql as $
 create function essai.inscrire(p text, p_code text, p_metier text default 'infirmier', p_confirme boolean default true, p_charte text default 'oui') returns void language plpgsql as $$ declare u uuid := gen_random_uuid(); begin
   insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', u || '@essai.invalid', jsonb_build_object('pseudo', p, 'metier', p_metier, 'code', p_code, 'charte', p_charte), case when p_confirme then now() end);
   insert into essai.v values (p, u) on conflict (cle) do update set val = excluded.val; end $$;
+
+-- Temps réel : la règle d'accès est évaluée directement, qu'il existe des messages ou non. Sans cela, « 0 message lu »
+-- ne prouverait rien sur un projet où aucun message ne peut encore être enregistré.
+create function essai.regle(p_canal text) returns text language plpgsql as $$ declare r boolean; q text; begin
+  select string_agg('(' || qual || ')', ' or ') into q from pg_policies where schemaname = 'realtime' and tablename = 'messages' and cmd in ('SELECT','ALL') and permissive = 'PERMISSIVE' and roles && array['public', current_user]::name[];
+  if q is null then return 'false'; end if; perform set_config('realtime.topic', p_canal, true);
+  execute format('select coalesce(%s, false) from (select ''broadcast''::text as extension, %L::text as topic, ''{}''::jsonb as payload, true as private) messages', q, p_canal) into r; return r::text; end $$;
+do $$ begin insert into realtime.messages (topic, extension) values ('essai', 'broadcast'); insert into essai.v values ('partition', 'oui');
+  exception when check_violation then insert into essai.v values ('partition', 'non'); -- « no partition found for row »
+    when others then insert into essai.v values ('partition', 'non'); insert into essai.resultats (ok, nom, detail) values (false, 'H0 écriture dans le temps réel', sqlstate || ' ' || sqlerrm); end $$;
+create function essai.si_partition(nom text, q text, attendu text) returns void language plpgsql as $$ begin
+  if essai.v('partition') = 'oui' then perform essai.vaut(nom, q, attendu); else insert into essai.resultats (ok, nom) values (null, nom); end if; end $$;
 
 -- A. Inscription
 select essai.refuse('A1 inscription sans invitation', $q$ select essai.inscrire('Intrus', '') $q$, 'Invitation');
@@ -64,7 +78,8 @@ create function essai.rien(p text) returns void language plpgsql as $$ declare t
   perform essai.refuse(p || ' : signaler', $q$ select signaler(essai.v('m1')::bigint, 'spam') $q$, 'refusé');
   perform essai.refuse(p || ' : parrainer', $q$ select creer_parrainage(true) $q$);
   foreach t in array array['caserne', 'salon:' || essai.v('cafe')] loop perform set_config('realtime.topic', t, true);
-    perform essai.vaut(p || ' : temps réel ' || split_part(t, ':', 1), format('select count(*) from realtime.messages where topic = %L', t), '0'); end loop;
+    perform essai.vaut(p || ' : temps réel ' || split_part(t, ':', 1), format('select count(*) from realtime.messages where topic = %L', t), '0');
+    perform essai.vaut(p || ' : règle temps réel ' || split_part(t, ':', 1), format('select essai.regle(%L)', t), 'false'); end loop;
   foreach f in array array['lister_demandes()','lister_membres()','lister_signalements()','lister_journal()','lister_invitations()','lister_domaines()','statistiques()','lire_reglages()','apercu()','lister_salons()','export_partenaires()'] loop
     perform essai.refuse(p || ' : ' || f, 'select * from ' || f, 'refusé'); end loop; end $$;
 select essai.comme('Alice'); select essai.rien('B en attente'); select essai.comme('Alice', 'aal2'); select essai.rien('B en attente aal2');
@@ -151,10 +166,15 @@ select essai.passe('H7 dix messages par minute', $q$ select envoyer_message(essa
 select essai.refuse('H9 supprimer le message d’un autre', $q$ select supprimer_message(essai.v('m1')::bigint) $q$, 'refusé'); select essai.refuse('H10 modifier un message', $q$ update public.messages set texte = 'faux' $q$, 'permission');
 select essai.refuse('H11 qui a proposé un salon', 'select propose_par from public.salons', 'permission');
 select set_config('realtime.topic', 'salon:' || essai.v('cafe'), true);
-select essai.vaut('H12 temps réel reçu', $q$ select count(*) > 0 from realtime.messages where topic = realtime.topic() $q$, 'true');
-select essai.vaut('H13 aucun texte dans le temps réel', $q$ select count(*) from realtime.messages where topic = realtime.topic() and (payload ? 'texte' or payload::text like '%onerror%') $q$, '0');
-select set_config('realtime.topic', 'membre:' || essai.v('Bruno'), true); select essai.vaut('H14 canal personnel d’un autre', $q$ select count(*) from realtime.messages where topic = 'membre:' || essai.v('Bruno') $q$, '0');
-select set_config('realtime.topic', 'salon:' || essai.v('pharma'), true); select essai.vaut('H15 canal d’un salon fermé', $q$ select count(*) from realtime.messages $q$, '0');
+select essai.vaut('H12a règle : membre reçoit un salon ouvert', $q$ select essai.regle('salon:' || essai.v('cafe')) $q$, 'true'); select essai.vaut('H12b règle : membre reçoit le canal commun', $q$ select essai.regle('caserne') $q$, 'true');
+select essai.vaut('H12c règle : membre reçoit son canal personnel', $q$ select essai.regle('membre:' || essai.v('Alice')) $q$, 'true'); select essai.vaut('H12d règle : canal inconnu refusé', $q$ select essai.regle('autre') $q$, 'false');
+select set_config('realtime.topic', 'salon:' || essai.v('cafe'), true);
+select essai.si_partition('H12e message réellement diffusé', $q$ select count(*) > 0 from realtime.messages where topic = 'salon:' || essai.v('cafe') $q$, 'true');
+select essai.si_partition('H13a aucun texte dans les messages diffusés', $q$ select count(*) from realtime.messages where payload ? 'texte' or payload::text like '%onerror%' $q$, '0');
+select essai.vaut('H14a canal personnel d’un autre', $q$ select essai.regle('membre:' || essai.v('Bruno')) $q$, 'false'); select essai.vaut('H15a canal d’un salon fermé', $q$ select essai.regle('salon:' || essai.v('pharma')) $q$, 'false');
+select essai.comme('maitre'); select essai.vaut('H12f chaque message déclenche une diffusion', $q$ select (temps_reel >= 10)::text from prive.stats_jour where jour = prive.jour() $q$, 'true');
+select essai.vaut('H13b le code de diffusion ne lit jamais le texte', $q$ select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('prive','public') and p.prosrc ~ 'diffuser\(jsonb_build_object\([^)]*texte' $q$, '0');
+select essai.comme('Alice');
 -- blocage
 select essai.comme('Bruno'); select essai.vaut('H16 avant blocage', 'select count(*) from public.messages', '11'); insert into public.blocages (bloque) values (essai.v('Alice')::uuid); select essai.vaut('H17 après blocage', 'select count(*) from public.messages', '1');
 select essai.refuse('H18 bloquer au nom d’un autre', $q$ insert into public.blocages (bloqueur, bloque) values (essai.v('Alice')::uuid, essai.v('Patron')::uuid) $q$); select essai.comme('Alice'); select essai.vaut('H19 on ne sait pas qui nous bloque', 'select count(*) from public.blocages', '0');
@@ -190,6 +210,7 @@ select essai.comme('Modo', 'aal2'); select essai.rien('I modérateur banni'); se
 select essai.comme('Patron', 'aal2'); select changer_reglages('{"ouvert": false}'); select essai.comme('Alice'); select essai.rien('I arrêt d’urgence');
 select essai.comme('Patron', 'aal2'); select essai.vaut('I arrêt : administrateur, messages fermés', 'select count(*) from public.messages', '0'); select essai.vaut('I arrêt : administrateur, présence fermée', 'select count(*) from presents()', '0'); select essai.refuse('I arrêt : administrateur ne peut pas écrire', $q$ select envoyer_message(essai.v('cafe')::uuid, 'x') $q$, 'refusé');
 select set_config('realtime.topic', 'salon:' || essai.v('cafe'), true); select essai.vaut('I arrêt : administrateur, temps réel fermé', $q$ select count(*) from realtime.messages where topic = realtime.topic() $q$, '0');
+select essai.vaut('I arrêt : administrateur, règle temps réel fermée', $q$ select essai.regle('salon:' || essai.v('cafe')) $q$, 'false');
 select essai.passe('I arrêt : administration maintenue', 'select count(*) from lister_signalements(); select count(*) from lister_demandes(); select count(*) from lister_membres(); select count(*) from lister_salons(); select lire_reglages()');
 select essai.comme('Habile', 'aal2'); select essai.passe('I arrêt : vérifications maintenues', 'select count(*) from lister_demandes()'); select essai.comme('anon'); select essai.vaut('I arrêt : total public absent', 'select presents_total()', null);
 select essai.comme('Patron', 'aal2'); select changer_reglages('{"ouvert": true, "capacite": 5}'); select essai.comme('maitre'); select essai.refuse('I13 capacité atteinte', $q$ select essai.inscrire('Trop', essai.v('c10')) $q$, 'fermées');
@@ -221,8 +242,13 @@ select essai.vaut('K5 fonctions à droits élevés protégées', $q$ select coun
 select essai.vaut('K6 fonctions serveur réservées', $q$ select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'serveur\_%' and has_function_privilege('authenticated', p.oid, 'execute') $q$, '0');
 select essai.vaut('K7 écriture directe : blocages seulement', $q$ select string_agg(c.relname, ',') from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname = 'public' and has_table_privilege('authenticated', c.oid, 'insert,update,delete,truncate') $q$, 'blocages');
 select essai.vaut('K8 aucune émission temps réel', $q$ select count(*) from pg_policies where schemaname = 'realtime' and cmd in ('INSERT','ALL') $q$, '0');
+select essai.vaut('K10 fonctions internes de Supabase fermées aux membres', $q$ select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prorettype = 'event_trigger'::regtype and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) $q$, '0');
+create table public.essai_rls_auto (n int);
+select essai.vaut('K11 protection automatique des nouvelles tables intacte, si installée', $q$ select (not exists (select 1 from pg_event_trigger where evtname = 'ensure_rls' and evtenabled <> 'D') or (select relrowsecurity from pg_class where oid = 'public.essai_rls_auto'::regclass))::text $q$, 'true');
+drop table public.essai_rls_auto;
 select essai.vaut('K9 espace justificatifs privé', $q$ select public::text from storage.buckets where id = 'justificatifs' $q$, 'false');
 
 select essai.comme('maitre');
-select count(*) filter (where ok) as reussis, count(*) filter (where not ok) as echecs, coalesce(string_agg(nom || ' [' || coalesce(detail, '') || ']', E'\n' order by n) filter (where not ok), 'Tout est conforme') as details from essai.resultats;
+select count(*) filter (where ok) as reussis, count(*) filter (where not ok) as echecs, count(*) filter (where ok is null) as a_refaire,
+  coalesce(string_agg(case when ok is null then 'À refaire après une première connexion : ' || nom else 'ÉCHEC ' || nom || ' [' || coalesce(detail, '') || ']' end, E'\n' order by n) filter (where ok is not true), 'Tout est conforme') as details from essai.resultats;
 rollback;

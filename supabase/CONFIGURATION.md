@@ -11,10 +11,14 @@ clé API Brevo, valeurs `CASERNE_HMAC` et `CASERNE_TACHES`. Gardez-les dans un g
 2. Nouveau projet : nom `la-caserne`, offre **Free**, région **West EU (Paris)**, mot de passe de base généré.
 3. Décochez « Automatically expose new tables » si la case est proposée.
 
-## 2. Installer la base
-1. SQL Editor : collez tout le fichier `migrations/20261228160000_la_caserne.sql`, puis Run.
-2. Nouvelle requête : collez `tests/securite.sql`, puis Run. Le résultat doit afficher **0 échec** et « Tout est conforme ».
-   Les tests s'annulent d'eux-mêmes. **Au moindre échec, arrêtez-vous et envoyez-moi le résultat.**
+## 2. Installer la base (fait le 28 décembre 2026)
+Sur la base **déjà installée**, ne relancez pas le premier script. Seulement :
+1. SQL Editor : collez `migrations/20261228170000_correctif_k3.sql`, puis Run. La première ligne doit indiquer `presents_total` et rien d'autre.
+2. Nouvelle requête : collez `tests/securite.sql`, puis Run. Attendu : **0 dans « echecs »**. Les tests s'annulent d'eux-mêmes.
+   « a_refaire » vaut 2 tant qu'aucun navigateur ne s'est connecté au temps réel : Supabase ne crée la partition du jour qu'à ce moment.
+   Relancez alors les tests : il doit valoir 0.
+
+Sur un projet entièrement neuf : les deux fichiers de `migrations/`, dans l'ordre, puis les tests.
 
 ## 3. Authentification
 - **Sign In / Providers** : e-mail seulement. Inscriptions activées, « Confirm email » activé, connexions anonymes désactivées.
@@ -68,7 +72,7 @@ Aucune sauvegarde automatique avec l'offre gratuite. Une fois par semaine, depui
 une sauvegarde contient des données que la purge a retirées. Essai de restauration obligatoire avant la bêta.
 
 ## 10. Ce qui doit être vrai avant d'ouvrir
-- [ ] `securite.sql` : 0 échec sur le vrai projet
+- [ ] `securite.sql` : 0 échec **et 0 à refaire** sur le vrai projet, après une première connexion
 - [ ] Attaques par l'API publique et le temps réel, avec un compte par statut
 - [ ] Délai réel après bannissement mesuré sur 20 essais
 - [ ] Justificatif réellement effacé du stockage après décision
