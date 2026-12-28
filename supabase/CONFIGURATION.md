@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql` : toujours 0 échec.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (322 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -101,3 +101,7 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Accord explicite du Dr Beikbaghban
 
 **À corriger avant la bêta.** Supabase Auth recopie les données d'inscription (pseudonyme, métier, code d'invitation déjà consommé) dans `auth.identities.identity_data`. La base vide `raw_user_meta_data`, pas cette copie : il faut l'effacer aussi.
+
+**Codes affichés dans SQL Editor.** Une colonne étroite tronque le code à l'affichage : élargissez-la, ou copiez la cellule entière. `CAS-` est suivi de trois groupes de quatre caractères.
+
+**Contrôle du compte administrateur** : `verifier_administrateur.sql`, en lecture seule. Attendu : douze lignes « OK » tant que La Caserne est fermée.
