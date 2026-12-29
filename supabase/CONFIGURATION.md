@@ -137,7 +137,7 @@ Une préservation dure 180 jours. Dans les 30 derniers jours, réexamen motivé 
 
 **Correctif n° 7, admission** : dans cet ordre, 1) Edge Functions `envoyer-courriels` et `code-institutionnel`, 2) `migrations/20261229180000_admission.sql` (après le n° 6), 3) nouvelle page aussitôt, 4) `tests/securite.sql`. Retour en arrière : `retour_admission.sql` et page précédente, inscriptions fermées. **Ne relancez plus les correctifs n° 1 à 6 après celui-ci** : ils remettraient d'anciennes versions des fonctions.
 - **E-mail professionnel** : élément complémentaire seulement. Aucun chemin, ni la page, ni l'API, ni un `UPDATE` dans l'éditeur SQL, ne valide un compte sur ce fondement (`exiger_preuve`, `decider_demande`, contrainte sur `prive.demandes`).
-- **Anciens comptes validés par e-mail** : inchangés, mais ils ne parrainent plus. `regularisation_mail.sql` les compte, et ne les modifie que si vous retirez les deux tirets.
+- **Anciens comptes validés par e-mail** : inchangés, mais ils ne parrainent plus. `regularisation_mail.sql` les compte, montre votre compte « jamais touché », et n'agit que si vous écrivez `oui`. Inscriptions fermées obligatoires. Si un compte administrateur devait changer, tout est annulé.
 - **Domaines** : `domaines_verifies.csv` s'importe depuis Administration > Domaines approuvés. Service, source en https et date obligatoires.
 - **Adresse de la page dans les e-mails** : secret facultatif `CASERNE_ADRESSE`. À défaut, `CASERNE_ORIGINE_TEST` s'il existe, sinon https://sssm.fr/caserne/. Supprimez `CASERNE_ORIGINE_TEST` à la mise en production.
 - **E-mails de connexion** : modèles dans `courriels_connexion/`, à coller dans Authentication > Emails (Confirm signup, Reset password). Ils utilisent `{{ .Token }}`.
