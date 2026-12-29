@@ -134,6 +134,25 @@ ok("battre", alice, p_salon=cafe); sql("update prive.reglages set total_public =
 r = rpc("changer_reglages", admin, p={"ouvert": False}); verifie("X11 fermeture d’urgence", r[0] in (200, 204), r); verifie("X12 présences et total effacés", sql("select (select count(*) from prive.presences) || coalesce((select total_public::text from prive.reglages), 'vide')") == "0vide")
 r = rpc("envoyer_message", alice, p_salon=cafe, p_texte="x"); verifie("X13 plus personne n’écrit", r[0] == 403, r); r = rpc("changer_reglages", admin, p={"ouvert": True}); verifie("X14 réouverture", r[0] in (200, 204) and lu("ouvert") == "t", r); reussies.add("changer_reglages")
 
+# Un complément précis : seule la réponse demandée compte, même par appel direct ou simultané
+def pose(u, n, etag): sql(f"insert into storage.objects (bucket_id, name, owner_id, metadata) values ('justificatifs', '{u}/{n}', '{u}', '{{\"eTag\": \"\\\"{etag}\\\"\", \"size\": 9}}')"); return f"{u}/{n}"
+def codep(): return sql(f"with c as (select prive.nouveau_code('PAR') c), i as (insert into prive.invitations (code_hash, genre, cree_par, expire_le) select prive.hacher(c), 'parrainage', '{admin}', now() + interval '1 day' from c returning 1) select c from c, i")
+dos = lambda u: next(d for d in rpc("lister_demandes", admin)[1] if d["user_id"] == u); msg = lambda r: (r[1] or {}).get("message", "") if isinstance(r[1], dict) else ""
+eva = inscrire("Eva", "infirmier", invitation()); ok("demander_par_carte", eva, p_fichier=pose(eva, "1", "a" * 32), p_nature="carte"); ok("demander_complement", admin, p_user=eva, p_texte="Envoyez une attestation", p_attendu="justificatif"); cp = codep()
+r = rpc("demander_par_parrainage", eva, p_code=cp); verifie("X84 justificatif demandé : parrainage refusé", r[0] == 400 and "parrainage ne le remplace pas" in msg(r), r); verifie("X85 le code du parrain n’est pas consommé", sql(f"select count(*) from prive.invitations where utilise_par = '{eva}' and genre = 'parrainage'") == "0")
+f2 = pose(eva, "2", "a" * 32); r = rpc("demander_par_carte", eva, p_fichier=f2, p_nature="attestation"); verifie("X86 même contenu renommé : refusé sans passer par la page", r[0] == 400 and "identique" in msg(r), r); verifie("X87 la page l’apprend, le doublon sera effacé", ok("document_nouveau", eva, p_fichier=f2) is False and sql(f"select count(*) from prive.fichiers_a_effacer where chemin = '{f2}'") == "1"); verifie("X88 l’équipe le voit", dos(eva)["complements"][-1]["identiques"] == 1 and dos(eva)["complete"] is False)
+r = http("/complements?user_id=eq." + eva, None, eva, methode="DELETE"); verifie("X89 historique hors de portée", r[0] >= 400, r); r = rpc("lister_demandes", eva); verifie("X90 et illisible", r[0] == 403, r)
+ok("demander_par_carte", eva, p_fichier=pose(eva, "3", "b" * 32), p_nature="attestation"); verifie("X91 autre document : réponse tracée", dos(eva)["complete"] and dos(eva)["complements"][-1]["nature"] == "attestation" and dos(eva)["complements"][-1]["comparable"] is True, dos(eva))
+ok("demander_complement", admin, p_user=eva, p_texte="Confirmez votre e-mail", p_attendu="courriel"); r = rpc("demander_par_carte", eva, p_fichier=pose(eva, "4", "c" * 32), p_nature="attestation"); verifie("X92 e-mail demandé : document refusé", r[0] == 400 and "ni un justificatif ni un parrainage" in msg(r), r)
+from concurrent.futures import ThreadPoolExecutor
+mauvais_ordre = 0
+for i in range(12):
+    u = inscrire(f"Course{i}", "infirmier", invitation()); rpc("demander_par_carte", u, p_fichier=pose(u, "1", "d" * 32), p_nature="carte"); cp = codep()
+    with ThreadPoolExecutor(2) as x: a = x.submit(rpc, "demander_complement", admin, p_user=u, p_texte="Envoyez une attestation", p_attendu="justificatif"); b = x.submit(rpc, "demander_par_parrainage", u, p_code=cp); a, b = a.result(), b.result()
+    d = dos(u); mauvais_ordre += a[0] not in (200, 204) or d["complete"] is not False or not d["complement"]
+    sql(f"delete from auth.users where id = '{u}'")
+verifie("X93 douze demandes et parrainages simultanés : le document reste exigé", mauvais_ordre == 0, mauvais_ordre)
+
 toutes = set(sql("select string_agg(distinct proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname = 'public' and prokind = 'f' and prorettype <> 'trigger'::regtype and prorettype <> 'event_trigger'::regtype").split(","))
 verifie(f"X15 les {len(toutes)} fonctions de l’API ont toutes réussi au moins une fois", toutes <= reussies, sorted(toutes - reussies)); verifie("X16 aucune ne se heurte à la protection", not heurts, heurts)
 print(f"API réelle : {bon} réussis, {mauvais} échecs, {len(toutes)} fonctions"); sys.exit(mauvais > 0)

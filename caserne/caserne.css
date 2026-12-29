@@ -339,6 +339,7 @@ label.coche:has(.erreur-champ){flex-wrap:wrap}.erreur-envoi{background:light-dar
 /* Administration : priorités, points à vérifier, dossiers */
 .priorite{border-inline-start:6px solid var(--rouge);background:light-dark(#fdecec,#2c1219);padding:14px 18px;margin-top:22px}.priorite h3{margin:0 0 4px!important}.priorite .btns{margin-top:10px}
 .rang.urgent{border-inline-start:5px solid var(--rouge);padding-inline-start:14px}.verifs{margin:6px 0;padding-inline-start:20px;display:grid;gap:3px}
+.complements{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}.complements li{border-inline-start:4px solid var(--doux);padding-inline-start:12px}.complements .recu{border-color:var(--dispo)}.complements .attendu{border-color:var(--rouge)}
 .horloge{margin:8px 0 0;padding:9px 13px;border-inline-start:4px solid var(--trait);background:var(--cote);font-size:15px}.horloge.active{border-color:var(--rouge);background:light-dark(#fdecec,#2c1219)}
 .dossier .g{flex-basis:420px}.vise{outline:3px solid var(--rouge-txt);outline-offset:4px}.recherche{max-width:460px;margin:18px 0 6px}
 .pieces{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}.pieces li{border-inline-start:3px solid var(--trait);padding-inline-start:13px}.pieces .extrait{margin:4px 0}

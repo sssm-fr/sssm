@@ -2,6 +2,9 @@
 -- ATTENTION : rétablit l'admission sur la seule foi d'un e-mail professionnel, une faille connue. Gardez les inscriptions FERMÉES.
 -- Efface les confirmations d'adresse en cours, et la source des domaines. Garde les comptes, les dossiers de preuves et le registre des durées.
 begin;
+-- Correctif n° 10, s'il est installé
+drop trigger if exists respecter_complement on prive.demandes; drop trigger if exists noter_reponse on prive.demandes; drop trigger if exists clore_complements on prive.verifications;
+do $$ begin if to_regclass('prive.confirmations_mail') is not null then drop trigger if exists dater_confirmation on prive.confirmations_mail; drop trigger if exists noter_confirmation on prive.confirmations_mail; end if; end $$;
 drop trigger if exists exiger_preuve on prive.comptes; drop function if exists prive.exiger_preuve();
 alter table prive.demandes drop constraint if exists demandes_methode_check; alter table prive.demandes add constraint demandes_methode_check check (methode in ('mail','carte','parrain'));
 drop function if exists public.demander_complement(uuid, text, text); drop function if exists public.demander_par_carte(text, text); drop function if exists public.decider_demande(uuid, boolean, text, text[]); drop function if exists public.lister_demandes(); drop function if exists public.lister_domaines();
@@ -208,5 +211,8 @@ do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('confirmer_code','demander_par_carte','demander_par_parrainage','creer_parrainage','lister_demandes','demander_complement','decider_demande','mon_compte','apercu','preserver_signalement','poser_preservation_judiciaire','lister_preuves','consulter_preuve','lister_signalements','approuver_domaine','lister_domaines') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f); execute format('grant execute on function %s to authenticated', f); end loop;
   revoke all on function public.serveur_courriels_a_envoyer() from public, anon, authenticated; grant execute on function public.serveur_courriels_a_envoyer() to service_role; end $$;
+drop function if exists public.document_nouveau(text); drop function if exists prive.document_exige(uuid); drop function if exists prive.historique_complements(uuid, boolean); drop function if exists prive.empreinte_justificatif(text);
+drop function if exists prive.respecter_complement(); drop function if exists prive.noter_reponse(); drop function if exists prive.dater_confirmation(); drop function if exists prive.noter_confirmation(); drop function if exists prive.clore_complements();
+drop table if exists prive.complements; drop table if exists prive.empreintes_justificatifs; alter table prive.verifications drop column if exists complements;
 commit;
 select 'Version de la charte en vigueur' as controle, prive.charte_en_vigueur()::text as resultat, '2' as attendu;

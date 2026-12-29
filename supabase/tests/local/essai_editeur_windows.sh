@@ -4,7 +4,7 @@ set -euo pipefail
 I="$(cd "$(dirname "$0")" && pwd)"; R="$I/../.."; W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 crlf() { sed 's/\r$//; s/$/\r/' "$1" > "$2"; }
 git -C "$R" show 29515b5:./migrations/20261229180000_admission.sql > "$W/a.sql"; crlf "$W/a.sql" "$W/ancien.sql"
-crlf "$R/migrations/20261229180000_admission.sql" "$W/nouveau.sql"; crlf "$R/diagnostic_charte.sql" "$W/diag.sql"; crlf "$R/tests/securite.sql" "$W/securite.sql"
+crlf "$R/migrations/20261229180000_admission.sql" "$W/nouveau.sql"; for n in 20261229230000_charte 20261229240000_complements; do crlf "$R/migrations/$n.sql" "$W/$n.sql"; done; crlf "$R/diagnostic_charte.sql" "$W/diag.sql"; crlf "$R/tests/securite.sql" "$W/securite.sql"
 sed "s/l'infirmier/l'infirmière/; s/La Caserne/La  Caserne/" "$W/nouveau.sql" > "$W/altere.sql"
 cat > "$W/etat.sql" <<'Q'
 \set QUIET 1
@@ -19,7 +19,7 @@ Q
   echo "select case when :'avant' = :'e_md5' then 'ok  ' else 'ÉCHEC ' end || 'après l''échec, structure, fonctions, droits et données identiques';"; echo "\\i $W/diag.sql"
   echo "\\i $W/altere.sql"; echo 'rollback;'; echo "\\i $W/etat.sql"; echo "select case when :'avant' = :'e_md5' then 'ok  ' else 'ÉCHEC ' end || 'texte altéré : installation refusée, rien ne reste';"
   echo "\\i $W/nouveau.sql"; echo "select case when count(*) = 3 and bool_and(encode(sha256(convert_to(charte || confidentialite, 'UTF8')), 'hex') = empreinte and position(chr(13) in charte || confidentialite) = 0) and min(empreinte) filter (where version = 1) = 'e86e2dd91312085fc2e998df1a1ae27a6e0546af2ecbba60d131363cc79b5361' then 'ok  ' else 'ÉCHEC ' end || 'nouveau correctif : trois versions archivées, empreintes historiques inchangées' from prive.chartes;"
-  echo "\\i $W/securite.sql"; } > "$W/t.sql"
+  echo "\\i $W/20261229230000_charte.sql"; echo "\\i $W/20261229240000_complements.sql"; echo "\\i $W/securite.sql"; } > "$W/t.sql"
 cat > "$W/base.sql" <<'Q'
 do $$ declare u uuid := gen_random_uuid(); begin insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', 'p@reel.invalid', jsonb_build_object('pseudo', 'Patron', 'metier', 'medecin', 'code', prive.premiere_invitation(), 'charte', prive.charte_en_vigueur()::text), now()); perform prive.nommer_premier_admin('Patron'); end $$;
 Q
