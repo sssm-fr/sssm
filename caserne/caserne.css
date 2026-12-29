@@ -33,42 +33,53 @@ h3,p{margin:0}
 .btn2:hover{background:var(--creux)}
 .lien{color:var(--rouge-txt);text-decoration:underline;text-underline-offset:3px;min-height:44px}
 
-/* Une porte sectionnelle : la même texture partout, prise sur le rendu de la campagne */
-.lames{background:#7d0d14 url(images/lames.webp) 50% 0/auto 100%}
-.lum{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lampe);box-shadow:0 0 9px 2px #ffb86680;flex:none}.lum.non{background:none;box-shadow:none;border:1.5px solid currentColor}
+/* Une porte sectionnelle de remise, dessinée : panneaux, joints, hublots. Aucune image à télécharger.
+   Les hublots s'allument quand il y a quelqu'un : la lumière est une information */
+.lames{background-color:#a5141c;background-image:linear-gradient(#ffffff24 0 1.5px,#0000 1.5px calc(100% - 3px),#3d0509 calc(100% - 3px));background-size:100% var(--panneau,34px)}
+.lum{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lampe);flex:none}.lum.non{background:none;border:1.5px solid currentColor}
+.hublots{display:grid;grid-template-columns:repeat(4,1fr);gap:9%;height:calc(var(--panneau,34px)*.52);margin:calc(var(--panneau,34px)*1.24) 9% 0;align-self:start}
+.hublots i{background:#1a0c10;border:2px solid #5c0a10;border-radius:3px}.allume .hublots i{background:var(--lampe);border-color:#7d0d14}
 
-/* Accueil et accès fermé : la nuit, la porte, la lumière dessous. Toujours de nuit, comme les affiches */
-.accueil,.verrou{display:grid;grid-template-columns:minmax(0,1fr) 440px;overflow:auto;background:#050c1e}
-.nuit{position:relative;overflow:hidden;min-height:0;container-type:size;color:#f6f1e6}
-.decor{position:absolute;left:0;top:50%;translate:0 -50%;width:max(100cqw + 440px,160cqh);aspect-ratio:1.6}
-.decor>*{position:absolute;inset:0;background-size:100% 100%}
-.nuit-ferme{background-image:url(images/nuit.webp);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,10.41% 26.16%,55.59% 26.16%,55.59% 80.4%,10.41% 80.4%,10.41% 26.16%)}
-.decor>.embrasure{inset:auto;left:10.41%;top:26.16%;width:45.18%;height:54.24%;overflow:hidden}
-.rideau{position:absolute;inset:0;background-image:url(images/nuit.webp);background-size:221.3% 184.4%;background-position:18.99% 57.17%;display:grid;place-content:center;text-align:center;gap:1.6cqh}
-.peint{font-weight:800;text-transform:uppercase;line-height:1.1;font-size:clamp(20px,3.7cqw,58px);text-shadow:0 2px 14px #1e0000b0}
-.peint-n{font-weight:800;color:var(--creme);font-size:clamp(15px,1.9cqw,28px);text-shadow:0 1px 10px #1e0000c0}
-.ouvre .nuit-ouverte{background-image:url(images/nuit-ouverte.webp)}
-.ouvre .nuit-ferme{opacity:0;transition:opacity .9s .1s}.ouvre .rideau{transform:translateY(-101%);transition:transform .9s cubic-bezier(.4,.05,.25,1)}
-.nuit-txt{position:absolute;inset:0;padding:22px 28px;pointer-events:none}.nuit-txt a,.nuit-txt button{pointer-events:auto}
-.nuit-txt .marque{display:inline-flex;font-size:15px;text-shadow:0 1px 6px #000}
+/* Chaque salon a sa couleur et son pictogramme : on le reconnaît sans lire */
+.s-cafe{--salon:#8a4b12;--salon-c:#ffc27a}.s-infirmiers{--salon:#0b5d63;--salon-c:#7fdcd4}.s-medecins{--salon:#8f2418;--salon-c:#ffab9c}.s-autres{--salon:#2a4f98;--salon-c:#a5c3ff}.s-formation{--salon:#5b3a86;--salon-c:#d3b3f3}.s-divers{--salon:#46536b;--salon-c:#c0cadc}
+.picto{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Enseigne : texte et logo en HTML, jamais incrustés dans une image, donc jamais coupés */
+.enseigne{display:flex;align-items:center;justify-content:center;gap:clamp(12px,1.6vw,24px);color:#f6f1e6;font-weight:800;letter-spacing:.01em;font-size:clamp(26px,3.4vw,50px);line-height:1}
+.enseigne img{width:clamp(48px,5vw,76px);height:auto;border-radius:50%;flex:none}
+
+/* Accueil et accès fermé : un mur bleu nuit, une porte */
+.accueil,.verrou{display:grid;grid-template-columns:minmax(0,1fr) 440px;overflow:auto;background:var(--marine)}
+.nuit{position:relative;overflow:hidden;min-height:0;color:#f6f1e6;background:#0b1833;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding:16px clamp(18px,3vw,44px) 0}
+.nuit .marque{justify-self:start;font-size:15px;min-height:44px}.nuit .enseigne{padding:clamp(10px,3dvh,34px) 0 clamp(14px,3dvh,30px)}
+.baie-seule{position:relative;justify-self:center;width:min(100%,150dvh);min-height:0;border:solid #1d2c4d;border-width:14px 16px 0;background:linear-gradient(#ffd9a3,#e9a558);overflow:hidden}
+.rideau{--panneau:clamp(44px,8.6dvh,82px);position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr;border-bottom:7px solid #2a0408}
+.rideau .hublots{align-self:auto}.rideau .mots{background:#a5141c;align-self:center;text-align:center;display:grid;gap:10px;padding:14px;margin-bottom:8%;border-block:2px solid #3d0509}
+.peint{font-weight:800;line-height:1.14;font-size:clamp(24px,3.3vw,46px);text-wrap:balance}.peint-n{font-weight:700;color:var(--creme);font-size:clamp(16px,1.6vw,22px)}
+.verrou .nuit{grid-template-rows:auto minmax(0,1fr) auto}
+.sol{height:clamp(22px,7dvh,64px);margin:0 calc(-1*clamp(18px,3vw,44px));background:#1a2743;border-top:5px solid #d9a441}
+.ouvre .rideau{transform:translateY(-101%);transition:transform .8s cubic-bezier(.4,.05,.25,1)}
 .nuit .accroche{display:none}
 
 /* Membres : les portes des salons */
-.portes{grid-column:1/-1;display:flex;flex-direction:column;min-height:0;color:#f6f1e6}
+.portes{grid-column:1/-1;display:flex;flex-direction:column;min-height:0;color:#f6f1e6;background:#0b1833}
 .portes>header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 18px;padding:12px 70px 12px 28px;background:#071126}
 .portes>header h1{font-size:21px}.portes>header p{color:#c5cfe2}.portes>header nav{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:0 20px}.portes>header nav>*{display:grid;place-items:center;min-height:44px;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.portes>header img{border-radius:50%;display:block}
-.facade-cadre{flex:1;min-height:0;position:relative;overflow:hidden;container-type:size;background:linear-gradient(#050c1e 40%,#0b1122)}
-.facade{position:absolute;left:50%;translate:-50%;width:min(100cqw,235cqh);aspect-ratio:1.6;bottom:min(0px,calc((100cqh - 62.5cqw)*.3));background:linear-gradient(#050c1e 9%,#050c1e00 26%),url(images/facade.webp) 0 0/100% 100%}
-.baie{position:absolute;top:44.48%;height:30.15%;width:15.08%;overflow:hidden;color:#fff}
-.baie[data-code=infirmiers]{left:3.64%}.baie[data-code=medecins]{left:20.79%}.baie[data-code=cafe]{left:37.94%;width:24.12%}.baie[data-code=autres]{left:64.13%}.baie[data-code=formation]{left:81.28%}
-.volet{position:absolute;inset:0 0 auto;display:grid;place-content:center;gap:2px;text-align:center;border-bottom:4px solid #2a0408;box-shadow:0 8px 14px #0009;background-size:auto 27cqh;transition:height .65s cubic-bezier(.4,.05,.25,1)}
-.facade .volet{background-size:auto 19.2cqw}
-.nom{font-weight:800;text-transform:uppercase;line-height:1.1;font-size:clamp(12.5px,1.42cqw,23px);text-shadow:0 1px 9px #1e0000,0 0 3px #1e0000}[data-code=cafe] .nom{font-size:clamp(15px,1.9cqw,31px)}
-.combien{display:inline-flex;gap:8px;align-items:center;justify-content:center;font-weight:700;font-size:clamp(12.5px,1.05cqw,16px);text-shadow:0 1px 7px #1e0000,0 0 3px #1e0000}.attente{color:var(--creme);font-weight:800;font-size:clamp(12.5px,1.05cqw,16px);text-shadow:0 1px 7px #1e0000}
-.baie:not([disabled]):hover .volet{filter:brightness(1.12)}.baie[disabled]{cursor:default}.baie[disabled] .volet{filter:saturate(.45) brightness(.7)}
-.baie:focus-visible{outline:4px solid var(--creme);outline-offset:-4px}
-.autres-salons{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:10px 28px 16px;background:#0a0f1d}.autres-salons button{min-height:44px;padding:0 16px;border-radius:5px;color:#fff;font-weight:700}
+.facade-cadre{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:clamp(14px,3dvh,40px) clamp(16px,3vw,56px) 0}
+.portes .enseigne{padding-bottom:clamp(14px,3.4dvh,38px)}
+.facade{width:100%;max-width:1680px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.45fr 1fr 1fr;gap:clamp(12px,1.5vw,28px);height:clamp(270px,54dvh,560px)}
+.baie{--panneau:clamp(32px,6dvh,56px);position:relative;overflow:hidden;color:#fff;border:solid #1d2c4d;border-width:10px 10px 0;background:linear-gradient(#ffd9a3,#efb46d);text-align:center}
+.volet{position:absolute;inset:0 0 auto;display:grid;grid-template-rows:auto 1fr;border-bottom:6px solid #2a0408;transition:height .6s cubic-bezier(.4,.05,.25,1);overflow:hidden}
+.volet .mots{background:#a5141c;border-block:2px solid #3d0509;align-self:center;display:grid;justify-items:center;gap:5px;padding:10px 8px 12px;margin-bottom:6%;min-width:0}
+.volet .picto{width:clamp(28px,2.6vw,44px);height:clamp(28px,2.6vw,44px)}
+.nom{font-weight:800;line-height:1.14;font-size:clamp(17px,1.55vw,27px);text-wrap:balance}[data-code=cafe] .nom{font-size:clamp(20px,2vw,35px)}
+.combien{display:inline-flex;gap:8px;align-items:center;justify-content:center;font-weight:600;font-size:clamp(14px,1vw,17px)}.attente{color:#1b0a04;background:var(--creme);border-radius:99px;padding:2px 12px;font-weight:700;font-size:14px}
+.dedans{position:absolute;inset:auto 0 0;height:46%;display:flex;align-items:center;justify-content:center;gap:0;color:#1b0a04;--b:#efb46d}.dedans .av{width:clamp(34px,3vw,50px);height:clamp(34px,3vw,50px);margin-inline:-4px;border:3px solid #efb46d}.dedans .pt{display:none}.dedans b{margin-inline-start:12px;font-size:15px}
+.dedans .photo,.vue-salon .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.credit{position:absolute;right:6px;bottom:4px;font-size:12px;color:#fff;background:#071126cc;padding:1px 7px;border-radius:3px}
+.baie:not([disabled]):hover .volet{filter:brightness(1.1)}.baie[disabled]{cursor:default}.baie[disabled] .volet{filter:grayscale(.75) brightness(.72)}
+.baie:focus-visible{outline:4px solid var(--creme);outline-offset:3px}
+.portes .sol{flex:none;margin:0 calc(-1*clamp(16px,3vw,56px))}
+.autres-salons{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 28px 16px;background:#1a2743}.autres-salons button{min-height:44px;padding:0 16px;border-radius:5px;color:#fff;font-weight:700;background:#a5141c}
 
 .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-5px}
 .marque .ic{margin-inline-end:-6px}
@@ -118,11 +129,8 @@ input[readonly]{background:var(--cote)}
 .salon .n{font-weight:600;line-height:1.25}
 .salon.nonlu .n{font-weight:800}
 .doux{color:var(--doux);font-size:14px}
-.mini{position:relative;width:64px;height:56px;overflow:hidden;border-radius:3px;background:#3a2a1a 50% 70%/auto 175%}
-/* Salon vide : la veilleuse. On reconnaît la pièce, la lumière dit s'il y a du monde */
-.mini.vide{background-color:#6b6157;background-blend-mode:multiply}
-.mini .volet{border-bottom-width:2px;background-size:auto 56px;box-shadow:0 3px 5px #0008}
-.v-cafe{background-image:url(images/cafe.webp)}.v-infirmiers{background-image:url(images/infirmiers.webp)}.v-medecins{background-image:url(images/medecins.webp)}.v-autres{background-image:url(images/autres.webp)}.v-formation{background-image:url(images/formation.webp)}
+.salon{grid-template-columns:46px minmax(0,1fr) auto;min-height:62px}
+.mini{width:46px;height:46px;border-radius:8px;display:grid;place-items:center;background:var(--salon);color:#fff}.mini.vide{background:none;color:light-dark(var(--salon),var(--salon-c));box-shadow:inset 0 0 0 1.5px currentColor}.mini .picto{width:27px;height:27px}
 .salon .doux b{color:var(--encre)}
 .pastille{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--rouge);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
 .moi{border-top:1px solid var(--trait);padding:10px 12px;display:grid;gap:8px}
@@ -136,12 +144,11 @@ input[readonly]{background:var(--cote)}
 .av .pt{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border:2px solid var(--b,var(--cote))}
 
 .col-chat{display:flex;flex-direction:column;min-height:0;position:relative;background:var(--fond)}
-.tete{flex:none;display:flex;align-items:center;gap:14px;min-height:66px;padding:9px 24px 11px;color:#fff;border-bottom:4px solid #2a0408;box-shadow:0 8px 16px #0007;position:relative;z-index:2;background:#7d0d14 url(images/lames.webp) 50% 8%/100% auto}
-.tete h2{font-size:25px;text-transform:uppercase;text-shadow:0 1px 9px #1e0000,0 0 3px #1e0000}.tete .doux{color:#fff;font-weight:600;text-shadow:0 1px 7px #1e0000,0 0 3px #1e0000}
-.vue-salon{flex:none;height:clamp(84px,17dvh,160px);background-color:#2b2118;background-position:50% 62%;background-size:cover;position:relative}.vue-salon::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--fond),#0000 34%)}
-.v-pharmaciens,.v-veterinaires,.v-psychologues{background-image:url(images/autres.webp)}
-.tete .foule{margin-inline-start:auto;display:flex;align-items:center;--b:var(--fond)}
-.tete .av{width:32px;height:32px;font-size:13px;margin-inline-start:-7px;border:2px solid #6d0b11}
+.tete{flex:none;display:flex;align-items:center;gap:14px;min-height:64px;padding:8px 24px;background:var(--cote);border-bottom:4px solid light-dark(var(--salon),var(--salon-c));position:relative;z-index:2}.tete .picto{width:34px;height:34px;color:light-dark(var(--salon),var(--salon-c))}
+.tete h2{font-size:22px}
+.vue-salon{flex:none;height:clamp(56px,9dvh,84px);position:relative;overflow:hidden}.vue-salon:empty{display:none}
+.tete .foule{margin-inline-start:auto;display:flex;align-items:center;--b:var(--cote)}
+.tete .av{width:32px;height:32px;font-size:13px;margin-inline-start:-7px;border:2px solid var(--cote)}
 .tete .foule .pt{display:none}
 .fil{flex:1;overflow-y:auto;padding:16px 24px 8px;overscroll-behavior:contain}
 .rappel{background:light-dark(#fdeccd,#2b2416);border-radius:10px;padding:11px 14px;margin-bottom:14px;font-size:15px}
@@ -202,7 +209,7 @@ input[readonly]{background:var(--cote)}
 /* Administration */
 .admin{display:grid;grid-template-columns:250px minmax(0,1fr)}
 .col-admin{background:var(--cote);padding:0 10px 14px;overflow:auto}
-.col-admin .marque{margin:0 -10px 12px;padding:11px 16px 12px;min-height:66px;color:#fff;border-bottom:4px solid #2a0408;box-shadow:0 6px 12px #0005;background:#7d0d14 url(images/lames.webp) 50% 8%/auto 260px;text-shadow:0 1px 7px #1e0000}.col-admin .marque small{color:#fff}
+.col-admin .marque{margin:0 -10px 12px;padding:11px 16px 12px;min-height:66px;color:#fff;background:var(--marine);border-bottom:5px solid var(--rouge)}.col-admin .marque small{color:#c5cfe2}
 #menu-admin button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:46px;padding:0 12px;border-radius:9px;font-weight:500;gap:8px;white-space:nowrap}
 #menu-admin button:hover{background:var(--creux)}
 #menu-admin [aria-current],#menu-admin button[aria-current]:hover{background:var(--choisi);font-weight:700;box-shadow:inset 4px 0 var(--rouge)}
@@ -242,34 +249,26 @@ dialog .coche{padding:7px 0;align-items:center}
 #toast{position:fixed;left:50%;bottom:100px;translate:-50%;background:var(--marine);color:#fff;border:1px solid #fff3;border-radius:10px;padding:11px 18px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:9}
 #toast.on{opacity:1}
 
-@media(max-width:1080px){.salons{grid-template-columns:260px minmax(0,1fr) 220px}.accueil,.verrou{grid-template-columns:minmax(0,1fr) 390px}.decor{width:max(100cqw + 390px,160cqh)}.acces{padding:28px 26px}}
+@media(max-width:1080px){.acces{padding-top:60px!important}.salons{grid-template-columns:260px minmax(0,1fr) 220px}.accueil,.verrou{grid-template-columns:minmax(0,1fr) 390px}.acces{padding:28px 26px}}
 @media(max-width:860px){
   
   .accueil,.verrou{display:block}.accueil:not([data-panneau]) .acces,.accueil[data-panneau] .nuit{display:none}
   .accueil .acces{justify-content:start;min-height:100%;gap:16px;padding-top:8px}.ferme-tel{display:block;text-align:start}
-  .accueil .nuit{height:100%}
-  .decor{left:50%;top:auto;bottom:0;translate:-50%;width:max(100cqw,46.2cqh);aspect-ratio:.4622}
-  .nuit-ferme{background-image:url(images/nuit-tel.webp);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,7.78% 37.71%,92.22% 37.71%,92.22% 67.03%,7.78% 67.03%,7.78% 37.71%)}
-  .decor>.embrasure{left:7.78%;top:37.71%;width:84.44%;height:29.32%}
-  .rideau{background-image:url(images/nuit-tel.webp);background-size:118.43% 341.1%;background-position:50% 53.35%}
-  .ouvre .nuit-ouverte{background-image:url(images/nuit-ouverte-tel.webp)}
-  .peint{font-size:clamp(21px,8cqw,36px)}.peint-n{font-size:clamp(15px,4.8cqw,21px)}
-  .nuit-txt{background:linear-gradient(#050c1ee0,#050c1e00 26%);display:flex;flex-direction:column;padding:12px 18px calc(18px + env(safe-area-inset-bottom))}.nuit-txt .marque{font-size:14px;align-self:start}
-  .nuit .accroche{display:block;text-align:center;font-weight:600;font-size:clamp(15px,4.5cqw,18px);line-height:1.35;margin-top:22px;text-shadow:0 1px 8px #000}
-  .cta-tel{display:grid;gap:10px;margin-top:auto}.cta-tel .btn,.cta-tel .btn2{min-height:52px;font-size:17px}.cta-tel .btn2{background:#071126;border:1.5px solid var(--creme);color:var(--creme);font-weight:700}
-  .verrou:not([hidden]){display:flex;flex-direction:column}.verrou .nuit{flex:none;height:30dvh;min-height:180px}.verrou .decor{bottom:auto;top:-52cqw;width:100cqw}.verrou .acces{flex:1 0 auto;overflow:visible;justify-content:start;padding:24px 20px 40px}.verrou h2{font-size:27px}
-  .portes{overflow:auto;background:#071126}.portes>header{padding:10px 60px 6px 16px;gap:2px 12px}.portes>header nav{margin:0;width:100%}
-  .facade-cadre{flex:none;overflow:visible;container-type:inline-size;background:none;padding:6px 14px 14px}
-  .facade{position:static;translate:none;width:auto;aspect-ratio:auto;background:none;display:grid;gap:11px}
-  .facade .baie,.facade .baie[data-code]{position:relative;inset:auto;width:100%;height:clamp(104px,15dvh,132px);border-radius:5px;background-size:cover;background-position:50% 47%;box-shadow:0 0 0 1px #22345a;text-align:start}
-  .facade .baie[data-code=cafe]{order:-1;height:clamp(150px,23dvh,200px);background-position:50% 66%}
-  .facade .volet{display:flex;align-items:center;text-align:start;gap:10px;padding:0 14px;height:50px!important;background-size:100% auto;background-position:50% 14%}
-  .facade [data-code=cafe] .volet{height:58px!important}.facade .vide{background-color:#5e544a;background-blend-mode:multiply}.facade [disabled] .volet{height:100%!important}
-  .facade .nom,.facade [data-code=cafe] .nom{font-size:19px;flex:1}.facade [data-code=cafe] .nom{font-size:22px}.facade .nom br{display:none}.combien{font-size:15px}
-  .attente{position:absolute;right:11px;bottom:11px;font-size:14px;background:var(--creme);color:#1b0a04;border-radius:99px;padding:2px 11px;text-shadow:none}.facade .volet .attente{bottom:auto;top:calc(100% + 34px)}.facade [data-code=cafe] .attente{top:calc(100% + 74px)}
-  .facade .ouverte .volet{height:0!important;padding-block:0;border-width:0;overflow:hidden}
+  .accueil .nuit{height:100%;padding:8px 18px 0}.nuit .enseigne{padding:6px 0 12px}.baie-seule{border-width:9px 9px 0}.sol{display:none}
+  .nuit .accroche{display:block;text-align:center;font-weight:600;font-size:clamp(15px,4.5vw,18px);line-height:1.35;margin:0 0 14px}.accueil .nuit{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+  .cta-tel{display:grid;gap:10px;margin:0 -18px;padding:14px 18px calc(16px + env(safe-area-inset-bottom));background:var(--marine);border-top:5px solid #d9a441}.cta-tel .btn,.cta-tel .btn2{min-height:52px;font-size:17px}.cta-tel .btn2{background:#071126;border:1.5px solid var(--creme);color:var(--creme);font-weight:700}
+  .verrou:not([hidden]){display:flex;flex-direction:column}.verrou .nuit{flex:none;height:132px;grid-template-rows:auto minmax(0,1fr);padding-top:12px}.verrou .enseigne{padding:0 0 12px;font-size:25px}.verrou .enseigne img{width:42px}.verrou .acces{flex:1 0 auto;overflow:visible;justify-content:start;padding:24px 20px 40px}.verrou h2{font-size:27px}
+  .portes{overflow:auto}.portes>header{padding:10px 60px 6px 16px;gap:2px 12px}.portes>header nav{margin:0;width:100%}
+  .facade-cadre{flex:none;padding:14px 14px 18px}.portes .enseigne{display:none}.portes .sol{display:none}
+  .facade{height:auto;grid-template-columns:1fr;gap:10px}
+  .facade .baie{--panneau:30px;height:92px;border-width:7px 7px 0;text-align:start}.facade .baie[data-code=cafe]{order:-1;height:138px}
+  .facade .volet{height:100%!important;display:flex;align-items:center;padding:0 14px;background-size:100% 100%}.facade .allume .volet,.facade .baie[data-code=cafe] .volet{height:100%!important}
+  .facade .hublots{display:none}.facade .volet .mots{display:grid;grid-template-columns:auto 1fr;justify-items:start;align-items:center;gap:0 14px;width:100%;padding:0;margin:0;border:0}.facade .volet .picto{grid-row:1/3;width:34px;height:34px}
+  .facade .baie[data-code=cafe].allume .volet{height:62%!important}.dedans{height:38%}.dedans .av{width:32px;height:32px;font-size:12px}
+  .facade .nom,.facade [data-code=cafe] .nom{font-size:19px}.facade .nom br{display:none}.combien{font-size:15px}.facade .attente{position:absolute;right:12px;top:50%;translate:0 -50%}
+  .facade .ouverte .volet{height:0!important;padding-block:0;border-width:0}
   .autres-salons{padding-inline:14px;background:none}
-  .clavier .barre,.clavier 
+  .clavier .barre{display:none}
   .clavier{position:fixed;inset:var(--dec,0) 0 auto;width:100%}
   .clavier .tete .doux,.clavier .vue-salon{display:none}.clavier .tete{padding-block:5px;min-height:50px}
   .salons{display:flex;flex-direction:column}
@@ -278,7 +277,7 @@ dialog .coche{padding:7px 0;align-items:center}
   .barre{flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--trait);background:var(--cote);padding-bottom:env(safe-area-inset-bottom)}
   .barre button{min-height:52px;font-weight:500;color:var(--doux)}
   .barre [aria-current]{color:var(--encre);font-weight:700;box-shadow:inset 0 3px var(--rouge)}
-  .tete{padding:9px 14px 10px;min-height:60px}.tete h2{font-size:20px}.vue-salon{height:clamp(64px,12dvh,104px)}.tete .doux{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tete{padding:7px 14px;min-height:56px}.tete h2{font-size:19px}.vue-salon{height:56px}.tete .doux{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .fil{padding:12px 14px 4px}.saisie-info{padding-inline:14px}.composer{padding:0 10px 10px}
   .msg{gap:0 11px;padding-inline:8px;margin:0 -8px}.entree{padding-inline-start:51px}
   .statuts button{min-height:44px}
@@ -314,7 +313,6 @@ dialog .coche{padding:7px 0;align-items:center}
 dialog textarea,.zone{width:100%;min-height:80px;padding:10px 12px;border:1px solid light-dark(#8390a8,#5a6c97);border-radius:8px;background:var(--fond)}
 @media(max-width:860px){.accueil[data-panneau] .ferme-tel{margin-inline-end:50px}}
 @media(max-height:560px){.vue-salon{display:none}}
-@media(min-width:861px){.facade .baie{background-image:none}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* Avis de l'équipe */
 .bandeau-avis{flex:none;min-height:44px;padding:8px 24px;text-align:start;font-weight:700;background:light-dark(#fdeccd,#2b2416);text-decoration:underline;text-underline-offset:3px}
@@ -326,8 +324,22 @@ dialog textarea,.zone{width:100%;min-height:80px;padding:10px 12px;border:1px so
 .extrait.altere{outline:2px solid light-dark(#b5161e,#ff5a62)}
 /* Charte, confidentialité, mentions légales */
 .texte-legal{display:block;height:auto;min-height:100%}
-.rideau-page{border-bottom:4px solid #2a0408;background:#7d0d14 url(images/lames.webp) 50% 8%/100% auto}.rideau-page a{display:flex;align-items:center;gap:12px;max-width:800px;margin:auto;padding:12px 20px;color:#fff;font-weight:800;text-decoration:none;text-shadow:0 1px 7px #1e0000}.rideau-page img{border-radius:50%}
+.rideau-page{border-bottom:5px solid var(--rouge);background:var(--marine)}.rideau-page a{display:flex;align-items:center;gap:12px;max-width:800px;margin:auto;padding:12px 20px;color:#fff;font-weight:800;text-decoration:none}.rideau-page img{border-radius:50%}
 .texte-legal main{max-width:800px;margin:auto;padding:30px 20px 60px;font-size:17px}.texte-legal h1{font-size:clamp(30px,6vw,42px)}.texte-legal h2{font-size:22px;margin:32px 0 8px}.texte-legal p,.texte-legal ul{margin:0 0 12px;max-width:72ch}.texte-legal li{margin-bottom:7px}.texte-legal main a{color:var(--rouge-txt)}
 .version{color:var(--doux)}mark{background:light-dark(#ffe9a8,#5a4510);color:inherit;padding:0 4px;border-radius:3px}
 .tableau{overflow-x:auto;margin:0 0 14px}table{border-collapse:collapse;font-size:15px;min-width:640px}th,td{text-align:start;vertical-align:top;padding:9px 12px 9px 0;border-top:1px solid var(--trait)}
 .voisins{display:flex;flex-wrap:wrap;gap:0 22px;border-top:1px solid var(--trait);margin-top:34px;padding-top:8px}.voisins a{min-height:44px;display:grid;place-items:center}
+
+/* Erreurs de saisie et d'envoi : à côté du champ, dans la fenêtre où l'on travaille */
+.erreur-champ{display:block;color:var(--rouge-txt);font-weight:600;font-size:14px;flex-basis:100%}[aria-invalid=true]{border-color:var(--rouge-txt)!important;box-shadow:0 0 0 1px var(--rouge-txt)}
+label.coche:has(.erreur-champ){flex-wrap:wrap}.erreur-envoi{background:light-dark(#fdecec,#3a1218);border-inline-start:4px solid var(--rouge);padding:10px 13px;margin:4px 0}.erreur-envoi .lien{font-weight:700}
+.compteur{float:inline-end}dialog form{display:grid;gap:12px}dialog form .btns{margin-top:6px}[aria-busy=true]{cursor:progress}.btn2[disabled]{opacity:.5;cursor:default}
+#toast{inset:auto auto 100px 50%;margin:0;font:inherit;width:max-content}body:has(dialog[open]) #toast{inset:14px auto auto 50%}#toast.ko{background:var(--rouge);border-color:#fff6}
+/* Administration : priorités, points à vérifier, dossiers */
+.priorite{border-inline-start:6px solid var(--rouge);background:light-dark(#fdecec,#2c1219);padding:14px 18px;margin-top:22px}.priorite h3{margin:0 0 4px!important}.priorite .btns{margin-top:10px}
+.rang.urgent{border-inline-start:5px solid var(--rouge);padding-inline-start:14px}.verifs{margin:6px 0;padding-inline-start:20px;display:grid;gap:3px}
+.horloge{margin:8px 0 0;padding:9px 13px;border-inline-start:4px solid var(--trait);background:var(--cote);font-size:15px}.horloge.active{border-color:var(--rouge);background:light-dark(#fdecec,#2c1219)}
+.dossier .g{flex-basis:420px}.vise{outline:3px solid var(--rouge-txt);outline-offset:4px}.recherche{max-width:460px;margin:18px 0 6px}
+.pieces{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}.pieces li{border-inline-start:3px solid var(--trait);padding-inline-start:13px}.pieces .extrait{margin:4px 0}
+.pieces .signale{border:2px solid var(--rouge-txt);border-radius:8px;padding:0 13px 10px;background:light-dark(#fff6f5,#251019)}.ruban{display:inline-block;background:var(--rouge);color:#fff;font-weight:700;font-size:14px;padding:3px 11px;margin:0 0 7px -13px;border-radius:0 0 6px 0}.pieces .altere{border-color:var(--rouge)}
+.consignes{background:var(--cote);padding:12px 16px;border-radius:8px;font-size:15px;display:grid;gap:7px}.consignes ul{margin:0;padding-inline-start:20px}

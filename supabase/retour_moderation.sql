@@ -1,6 +1,7 @@
 -- La Caserne : retour en arrière du correctif n° 6. Redéployez aussi l'ancienne page. La fonction « envoyer-courriels » peut rester.
 -- Efface les avis déjà notifiés et les e-mails de modération ou d'alerte encore en attente.
 begin;
+do $$ begin if to_regclass('prive.confirmations_mail') is not null then raise exception 'Exécutez d''abord retour_admission.sql. Rien n''a été modifié.'; end if; end $$;
 create or replace function public.mon_compte() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'pseudo', p.pseudo, 'metier', p.metier,
       'statut', case when c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() then 'verifie' else c.statut end,

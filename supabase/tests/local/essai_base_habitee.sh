@@ -10,14 +10,15 @@ select pg_temp.inscrire('Patron', prive.premiere_invitation(), 'medecin') is not
 S
 [ -n "${PLEINE:-}" ] && cat <<'S'
 update prive.reglages set ouvert = true, inscriptions_ouvertes = true, capacite = 12, conservation_jours = 30, messages_par_minute = 3;
+alter table prive.comptes disable trigger exiger_preuve; -- anciens comptes validés par simple e-mail
 do $$ declare n text; c text; u uuid; i int := 0; begin foreach n in array array['Alice','Bruno','Chloé','Modo','Habile','Filleul','Emma','David'] loop i := i + 1; c := prive.nouveau_code('CAS');
   insert into prive.invitations (code_hash, genre, expire_le) values (prive.hacher(c), 'invitation', now() + interval '1 day'); u := pg_temp.inscrire(n, c, case when i < 7 then 'infirmier' else 'medecin' end);
   if i < 8 then update prive.comptes set statut = 'verifie', verifie_le = now(), methode = 'mail' where id = u; insert into prive.presences (user_id) values (u); insert into prive.activite values (prive.jour(), u); end if;
   insert into public.messages (salon_id, auteur_id, texte, cree_le) select id, u, 'vrai message', now() - interval '20 days' from public.salons where code = 'cafe';
   if i > 5 then insert into prive.courriels (user_id, genre) values (u, 'acceptation'); end if; end loop; end $$;
-update prive.comptes set statut = 'banni', verifie_le = null where id = (select id from public.profils where pseudo = 'David'); update public.salons set etat = 'ouvert' where code = 'pharmaciens';
+alter table prive.comptes enable trigger exiger_preuve; update prive.comptes set statut = 'banni', verifie_le = null where id = (select id from public.profils where pseudo = 'David'); update public.salons set etat = 'ouvert' where code = 'pharmaciens';
 insert into prive.signalements (message_id, auteur_id, par, salon, texte, motif) select m.id, m.auteur_id, (select id from public.profils where pseudo = 'Alice'), 'x', m.texte, 'spam' from public.messages m order by m.id desc limit 1;
-insert into prive.domaines values ('sdis-a.example'); insert into prive.fichiers_a_effacer values ('vrai/fichier'); select prive.purger();
+insert into prive.domaines values ('sdis-reel.example'); insert into prive.alertes values ('quotidien', now() - interval '1 day'); insert into prive.fichiers_a_effacer values ('vrai/fichier'); select prive.purger();
 S
 [ "${HABILITES:-1}" = 2 ] && echo "update prive.comptes set verificateur = true, habilite = true where id = (select id from public.profils where pseudo = 'Habile');"
 echo "select 'comptes réels', count(*), count(*) filter (where habilite) from prive.comptes;"; } > "$T"

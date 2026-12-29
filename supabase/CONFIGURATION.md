@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (536 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (593 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -134,6 +134,18 @@ Une préservation dure 180 jours. Dans les 30 derniers jours, réexamen motivé 
 **Correctif n° 5, bêta** : `migrations/20261229090000_beta.sql`, après les n° 2, 3 et 4, puis nouvelle page aussitôt. Retour en arrière : `retour_beta.sql` et ancienne page.
 
 **Correctif n° 6, modération motivée et administration allégée** : dans cet ordre, 1) Edge Function `envoyer-courriels`, 2) `migrations/20261229140000_moderation.sql` (après le n° 5), 3) nouvelle page aussitôt, 4) `tests/securite.sql`. Retour en arrière : `retour_moderation.sql` et page précédente. La charte passe en version 2 : chaque membre l'accepte à sa prochaine entrée. L'empreinte publiée porte sur `charte.html` puis `confidentialite.html` ; si l'un change, publier une nouvelle version.
+
+**Correctif n° 7, admission** : dans cet ordre, 1) Edge Functions `envoyer-courriels` et `code-institutionnel`, 2) `migrations/20261229180000_admission.sql` (après le n° 6), 3) nouvelle page aussitôt, 4) `tests/securite.sql`. Retour en arrière : `retour_admission.sql` et page précédente, inscriptions fermées. **Ne relancez plus les correctifs n° 1 à 6 après celui-ci** : ils remettraient d'anciennes versions des fonctions.
+- **E-mail professionnel** : élément complémentaire seulement. Aucun chemin, ni la page, ni l'API, ni un `UPDATE` dans l'éditeur SQL, ne valide un compte sur ce fondement (`exiger_preuve`, `decider_demande`, contrainte sur `prive.demandes`).
+- **Anciens comptes validés par e-mail** : inchangés, mais ils ne parrainent plus. `regularisation_mail.sql` les compte, et ne les modifie que si vous retirez les deux tirets.
+- **Domaines** : `domaines_verifies.csv` s'importe depuis Administration > Domaines approuvés. Service, source en https et date obligatoires.
+- **Adresse de la page dans les e-mails** : secret facultatif `CASERNE_ADRESSE`. À défaut, `CASERNE_ORIGINE_TEST` s'il existe, sinon https://sssm.fr/caserne/. Supprimez `CASERNE_ORIGINE_TEST` à la mise en production.
+- **E-mails de connexion** : modèles dans `courriels_connexion/`, à coller dans Authentication > Emails (Confirm signup, Reset password). Ils utilisent `{{ .Token }}`.
+- **Publier une version de la charte** : `select prive.publier_charte(4, 'texte complet de charte.html', 'texte complet de confidentialite.html');`. L'empreinte est calculée, le texte archivé, et plus rien ne peut le modifier. La règle du n° 5 (empreinte seule) ne s'applique plus.
+
+**Photographies** : `caserne/photos/` et la rubrique `photos` de `configuration.js`. Une photo sans crédit ne s'affiche pas.
+
+**Orientation future, sans développement** : le Salon des exposants, s'il voit le jour, vivra dans un projet Supabase distinct et sur un sous-domaine distinct. Ici, tout compte créé dans `auth.users` devient un candidat membre (`a_l_inscription`) : n'y créez jamais de compte exposant. Et deux pages du même domaine partagent leur stockage local, donc les sessions.
 
 **Montée en charge** : `TESTS=supabase/tests/local/charge.sql LIGNES=60 SANS_PROTECTION=1 bash supabase/tests/local/lancer.sh` simule 10 000 comptes et 40 000 messages en local. Ne jamais l'exécuter sur la vraie base.
 - **Durée des preuves** : elle suit le message, pas le dossier. Clore puis recréer, ou passer par un autre signalement du même message, ne la remet pas à zéro : 180 jours sans réexamen, un an au total, sauf demande d'une autorité. Lever une préservation judiciaire rétablit aussitôt la limite d'un an.

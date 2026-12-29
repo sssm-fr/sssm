@@ -2,7 +2,7 @@
 
 - `index.html`, `app.js`, `configuration.js` : application reliée à Supabase. Aucun droit n'est décidé par la page.
 - `charte.html`, `confidentialite.html`, `mentions-legales.html` : textes, encore à l'état de projet.
-- `images/` : rendus 3D originaux de la branche `design/direction-artistique`, allégés. Police : Figtree (licence OFL).
+- Aucune image de décor : portes, enseigne et pictogrammes sont en HTML, CSS et SVG. Vraies photographies à venir dans `photos/` (voir `configuration.js`). Police : Figtree (licence OFL).
 - `maquette/` : maquette cliquable, sans réseau. **Tout y est fictif.** À ne pas publier.
 - `supabase/tests/banc/` (à la racine du dépôt) : essai complet de la page contre le vrai schéma.
 Adresse prévue : `sssm.fr/caserne/`. Branche `feature/la-caserne`, ne pas fusionner sans l'accord du Dr Beikbaghban.

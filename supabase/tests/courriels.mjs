@@ -1,0 +1,9 @@
+import fs from "node:fs"; import { execSync } from "node:child_process";
+globalThis.Deno = { env: { get: k => process.env[k] }, serve() {} };
+const src = f => { let s = fs.readFileSync(f, "utf8").replace(/import \{ createClient \}.*\n/, "const createClient=()=>{};\n"); fs.writeFileSync("/tmp/g/x.ts", s); return import("/tmp/g/x.ts?" + Math.random()) };
+const m = await src("/home/claude/sssm/supabase/functions/envoyer-courriels/index.ts");
+const cas = { acceptation_carte: { genre: "acceptation", contexte: "carte" }, acceptation_parrain: { genre: "acceptation", contexte: "parrain" }, refus_parrain: { genre: "refus", contexte: "parrain", motif: "Nous n’avons pas pu confirmer votre appartenance." }, complement: { genre: "complement", motif: "Votre profession <b>n’apparaît</b> pas : envoyez une attestation." }, moderation: { genre: "moderation", motif: "Votre message du 29/12/2026 à 10:00 a été supprimé définitivement." }, alerte: { genre: "alerte", contexte: "quotidien", motif: "- Demandes d'inscription à examiner : 2\n- Signalements à traiter : 1" } };
+let ko = 0; const T = (n, ok) => { console.log((ok ? "ok    " : "ECHEC ") + n); ok || ko++ };
+for (const [n, c] of Object.entries(cas)) { const r = m.rediger({ id: 1, pseudo: "Alice<i>", adresse: "x", motif: null, ...c }); fs.writeFileSync(`/tmp/g/mail-${n}.html`, r.htmlContent); if (n === "complement") { console.log(r.textContent); T("contenu saisi neutralisé", !r.htmlContent.includes("<b>n’app") && !r.htmlContent.includes("<i>")) }
+  T(n + " : photo citée seulement si fournie", /image de votre justificatif/.test(r.textContent) === (c.contexte === "carte")); T(n + " : version texte et HTML", r.textContent.length > 80 && r.htmlContent.length > 500); T(n + " : liens vers la bonne page", !/caserne\/.*sssm\.fr\/caserne/.test(r.textContent) && r.htmlContent.includes(process.env.ATTENDU)); T(n + " : moins de 100 Ko", r.htmlContent.length < 1e5) }
+process.exit(ko);
