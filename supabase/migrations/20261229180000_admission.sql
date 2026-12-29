@@ -310,14 +310,17 @@ alter table prive.chartes add column if not exists charte text, add column if no
 alter table prive.chartes drop constraint if exists texte_conforme; alter table prive.chartes add constraint texte_conforme check (num_nulls(charte, confidentialite) = 2 or (num_nulls(charte, confidentialite) = 0 and empreinte = encode(sha256(convert_to(charte || confidentialite, 'UTF8')), 'hex')));
 drop function if exists prive.publier_charte(int, text);
 create or replace function prive.publier_charte(p_version int, p_charte text, p_confidentialite text) returns void language plpgsql security definer set search_path = '' as $$
+declare c text := replace(p_charte, chr(13), ''); d text := replace(p_confidentialite, chr(13), ''); -- fins de ligne de l'éditeur Windows : l'empreinte reste celle du fichier publié
 begin if p_version is distinct from prive.charte_en_vigueur() + 1 then raise exception 'La prochaine version est la %', prive.charte_en_vigueur() + 1; end if;
-  if length(coalesce(p_charte, '')) < 500 or length(coalesce(p_confidentialite, '')) < 500 then raise exception 'Fournissez le texte complet de la charte et de la politique de confidentialité'; end if;
-  insert into prive.chartes (version, empreinte, charte, confidentialite) values (p_version, encode(sha256(convert_to(p_charte || p_confidentialite, 'UTF8')), 'hex'), p_charte, p_confidentialite);
+  if length(coalesce(c, '')) < 500 or length(coalesce(d, '')) < 500 then raise exception 'Fournissez le texte complet de la charte et de la politique de confidentialité'; end if;
+  insert into prive.chartes (version, empreinte, charte, confidentialite) values (p_version, encode(sha256(convert_to(c || d, 'UTF8')), 'hex'), c, d);
   perform prive.noter('administration', 'charte publiée', null, 'version ' || p_version); perform prive.diffuser('{}'::jsonb, 'arret', 'caserne'); end $$;
 create or replace function prive.figer_charte() returns trigger language plpgsql set search_path = '' as $$
 begin if tg_op = 'DELETE' or old.charte is not null or new.version <> old.version or new.empreinte <> old.empreinte then raise exception 'Une version publiée ne se modifie pas'; end if; return new; end $$;
 create or replace trigger figer before update or delete on prive.chartes for each row execute function prive.figer_charte();
-update prive.chartes set charte = $texte$<!DOCTYPE html>
+-- L'éditeur SQL ouvert sous Windows ajoute un retour chariot invisible à chaque fin de ligne. Il est retiré ici, car le texte publié n'en contient aucun.
+-- Les empreintes déjà enregistrées ne changent pas, et le contrôle « texte_conforme » reste actif : tout autre écart, même d'un signe, annule l'installation.
+update prive.chartes set charte = replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -368,7 +371,7 @@ update prive.chartes set charte = $texte$<!DOCTYPE html>
 </main>
 </body>
 </html>
-$texte$, confidentialite = $texte$<!DOCTYPE html>
+$texte$, chr(13), ''), confidentialite = replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -432,8 +435,8 @@ $texte$, confidentialite = $texte$<!DOCTYPE html>
 </main>
 </body>
 </html>
-$texte$ where version = 1 and charte is null;
-update prive.chartes set charte = $texte$<!DOCTYPE html>
+$texte$, chr(13), '') where version = 1 and charte is null;
+update prive.chartes set charte = replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -487,7 +490,7 @@ update prive.chartes set charte = $texte$<!DOCTYPE html>
 </main>
 </body>
 </html>
-$texte$, confidentialite = $texte$<!DOCTYPE html>
+$texte$, chr(13), ''), confidentialite = replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -552,8 +555,8 @@ $texte$, confidentialite = $texte$<!DOCTYPE html>
 </main>
 </body>
 </html>
-$texte$ where version = 2 and charte is null;
-insert into prive.chartes (version, empreinte, charte, confidentialite) values (3, 'd07eb8695277191f43e173733e1260b75bcef295f876b9e63d0111f7f2b5f3fd', $texte$<!DOCTYPE html>
+$texte$, chr(13), '') where version = 2 and charte is null;
+insert into prive.chartes (version, empreinte, charte, confidentialite) values (3, 'd07eb8695277191f43e173733e1260b75bcef295f876b9e63d0111f7f2b5f3fd', replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -609,7 +612,7 @@ insert into prive.chartes (version, empreinte, charte, confidentialite) values (
 </main>
 </body>
 </html>
-$texte$, $texte$<!DOCTYPE html>
+$texte$, chr(13), ''), replace($texte$<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -676,7 +679,7 @@ $texte$, $texte$<!DOCTYPE html>
 </main>
 </body>
 </html>
-$texte$) on conflict (version) do nothing;
+$texte$, chr(13), '')) on conflict (version) do nothing;
 
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'prive' and p.proname in ('exiger_preuve','admission_prouvee','regulariser_compte','peut_parrainer','controles_attendus','demande_a_examiner','deposer','regulariser_comptes_mail','alerter','purger','exiger_reference','ajouter_domaine','publier_charte','figer_charte') loop execute format('revoke all on function %s from public, anon, authenticated, service_role', f); end loop;

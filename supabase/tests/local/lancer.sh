@@ -15,12 +15,14 @@ q -U chef -f "$R/tests/local/faux_supabase.sql"
 q -U chef -f "$R/tests/local/api_reelle.sql"
 [ -n "${NEUF:-}" ] && { q -U chef -f "$R/tests/local/projet_neuf.sql"; q -U chef -c "alter function public.rls_auto_enable() owner to proprietaire"; }
 [ -n "${PARTITION:-}" ] && q -U chef -c "do \$\$ declare j date := (now() at time zone 'utc')::date; begin execute format('create table realtime.%I partition of realtime.messages for values from (%L) to (%L)', 'messages_' || to_char(j, 'YYYY_MM_DD'), j, j + 1); end \$\$"
-n=0; for f in "$R"/migrations/*.sql; do n=$((n+1)); [ -n "${MIGRATIONS:-}" ] && [ "$n" -gt "$MIGRATIONS" ] && break; q -U proprietaire -At -F ' | ' -f "$f"; done
-[ $# -gt 0 ] && q -U proprietaire -At -F ' | ' -f "$1"
+# WINDOWS=1 : chaque fichier arrive avec des fins de ligne Windows, comme depuis l'éditeur SQL de Supabase ouvert sous Windows (2 : sauf le fichier de tests)
+envoi() { if [ -n "${WINDOWS:-}" ] && [ -f "$1" ]; then mkdir -p "$D/w"; local s="$D/w/$RANDOM-$(basename "$1")"; sed 's/\r$//; s/$/\r/' "$1" > "$s"; chmod 644 "$s"; echo "$s"; else echo "$1"; fi; }
+n=0; for f in "$R"/migrations/*.sql; do n=$((n+1)); [ -n "${MIGRATIONS:-}" ] && [ "$n" -gt "$MIGRATIONS" ] && break; q -U proprietaire -At -F ' | ' -f "$(envoi "$f")"; done
+[ $# -gt 0 ] && q -U proprietaire -At -F ' | ' -f "$(envoi "$1")"
 if [ -n "${API:-}" ]; then
   export JETON=essai-local-uniquement-0123456789abcdef PORT=$((P + 1)) BASE="host=$D port=$P dbname=postgres user=proprietaire"
   PGOPTIONS= PGRST_DB_URI="postgres://authenticator@/postgres?host=$D&port=$P" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$JETON PGRST_SERVER_PORT=$PORT PGRST_LOG_LEVEL=crit "$O/postgrest" >/dev/null 2>&1 & S=$!
   python3 "$API"; exit $?
 fi
 [ -z "${SANS_PROTECTION:-}" ] && q -U chef -c "alter role proprietaire set session_preload_libraries = 'safeupdate'"
-q -U proprietaire -At -F ' | ' -f "${TESTS:-$R/tests/securite.sql}" | tail -n "${LIGNES:-40}" | grep -vE '^$'
+q -U proprietaire -At -F ' | ' -f "$([ "${WINDOWS:-}" = 2 ] && WINDOWS=; envoi "${TESTS:-$R/tests/securite.sql}")" | tail -n "${LIGNES:-40}" | grep -vE '^$'
