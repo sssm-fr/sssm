@@ -4,9 +4,17 @@
 begin;
 drop trigger if exists exiger_preuve on prive.comptes; drop function if exists prive.exiger_preuve();
 alter table prive.demandes drop constraint if exists demandes_methode_check; alter table prive.demandes add constraint demandes_methode_check check (methode in ('mail','carte','parrain'));
-drop function if exists public.demander_par_carte(text, text); drop function if exists public.decider_demande(uuid, boolean, text, text[]); drop function if exists public.lister_demandes(); drop function if exists public.lister_domaines();
+drop function if exists public.demander_complement(uuid, text, text); drop function if exists public.demander_par_carte(text, text); drop function if exists public.decider_demande(uuid, boolean, text, text[]); drop function if exists public.lister_demandes(); drop function if exists public.lister_domaines();
 drop function if exists public.approuver_domaine(text, text, text, date); drop function if exists public.importer_domaines(jsonb); drop function if exists public.lister_signalements(); drop function if exists public.lister_preuves();
 drop function if exists public.consulter_preuve(bigint, text); drop function if exists public.serveur_courriels_a_envoyer(); drop function if exists prive.publier_charte(int, text, text);
+create or replace function prive.est_membre_actif() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from prive.comptes c where c.id = auth.uid() and (c.statut = 'verifie' or (c.statut = 'suspendu' and c.suspendu_jusqu_a <= now()))) $$;
+create or replace function public.retablir_membre(p_user uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare s text; begin select statut into s from prive.comptes where id = p_user;
+  perform prive.exiger((s = 'suspendu' and prive.est_moderateur() and prive.sanctionnable(p_user)) or (s = 'banni' and prive.est_admin()));
+  -- Un compte banni avant toute vérification repasse par la vérification
+  update prive.comptes set statut = case when verifie_le is null then 'en_attente' else 'verifie' end, suspendu_jusqu_a = null, motif = null where id = p_user;
+  update prive.empreintes set banni = false where user_id = p_user; perform prive.noter('moderation', 'membre rétabli', p_user); perform prive.aviser(p_user, 'retablissement'); end $$;
 create or replace function public.mon_compte() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'pseudo', p.pseudo, 'metier', p.metier,
       'statut', case when c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() then 'verifie' else c.statut end,
@@ -188,9 +196,9 @@ begin if (select coalesce(sum(courriels), 0) from prive.stats_jour where jour = 
 create or replace function prive.publier_charte(p_version int, p_empreinte text) returns void language plpgsql security definer set search_path = '' as $$
 begin if p_version is distinct from prive.charte_en_vigueur() + 1 then raise exception 'La prochaine version est la %', prive.charte_en_vigueur() + 1; end if;
   insert into prive.chartes (version, empreinte) values (p_version, lower(p_empreinte)); perform prive.noter('administration', 'charte publiée', null, 'version ' || p_version); perform prive.diffuser('{}'::jsonb, 'arret', 'caserne'); end $$;
-drop function if exists prive.regulariser_comptes_mail(); drop function if exists prive.demande_a_examiner(prive.demandes); drop function if exists prive.peut_parrainer(uuid); drop function if exists prive.controles_attendus(text); drop function if exists prive.exiger_reference(text); drop function if exists prive.ajouter_domaine(text, text, text, date);
+drop function if exists prive.regulariser_comptes_mail(); drop function if exists prive.regulariser_compte(uuid, text); drop function if exists prive.admission_prouvee(text); drop function if exists prive.demande_a_examiner(prive.demandes); drop function if exists prive.peut_parrainer(uuid); drop function if exists prive.controles_attendus(text); drop function if exists prive.exiger_reference(text); drop function if exists prive.ajouter_domaine(text, text, text, date);
 drop table if exists prive.confirmations_mail;
-alter table prive.demandes drop column if exists nature, drop column if exists complement_le; alter table prive.verifications drop column if exists nature, drop column if exists controles, drop column if exists courriel_confirme;
+alter table prive.demandes drop column if exists nature, drop column if exists complement_attendu, drop column if exists complement_le; alter table prive.verifications drop column if exists nature, drop column if exists controles, drop column if exists courriel_confirme;
 alter table prive.comptes drop column if exists a_prouver_depuis; alter table prive.courriels drop column if exists contexte; alter table prive.dossiers_preuves drop column if exists pieces_initiales;
 alter table prive.domaines drop column if exists service, drop column if exists source, drop column if exists verifie_le;
 drop trigger if exists figer on prive.chartes; drop function if exists prive.figer_charte(); alter table prive.chartes drop constraint if exists texte_conforme; alter table prive.chartes drop column if exists charte, drop column if exists confidentialite;

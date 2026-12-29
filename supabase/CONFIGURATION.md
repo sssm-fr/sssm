@@ -168,3 +168,5 @@ Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à expor
 
 **Pendant les essais réels** : `controle_essais.sql`, en lecture seule, montre l'état des comptes, fichiers, e-mails et tâches.
 - **Référentiel des domaines** : `construire_domaines.py extraction.json AAAA-MM-JJ` le reconstruit depuis une extraction de l'Annuaire de l'administration. Un domaine vient toujours d'une adresse e-mail publiée, jamais d'un site. Les sources déjà vérifiées sont gardées. Les services écartés vont dans `domaines_a_verifier.csv`, à ne pas importer.
+- **Fin d'une sanction** : un compte admis autrefois par simple e-mail repasse par l'admission à la fin de sa suspension ou si son bannissement est levé. Un compte admis sur document ou parrainage retrouve son accès.
+- **Complément** : la personne qui examine choisit ce qu'elle attend, un justificatif (par défaut) ou la confirmation de l'e-mail. Un e-mail confirmé ne répond jamais à une demande de justificatif.

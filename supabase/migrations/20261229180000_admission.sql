@@ -16,6 +16,8 @@ alter table prive.confirmations_mail enable row level security; revoke all on pr
 alter table prive.demandes add column if not exists nature text, add column if not exists complement_le timestamptz;
 alter table prive.demandes drop constraint if exists demandes_nature_check; alter table prive.demandes add constraint demandes_nature_check check (nature in ('carte','attestation','arrete','autre'));
 alter table prive.verifications add column if not exists nature text, add column if not exists controles text[], add column if not exists courriel_confirme boolean;
+alter table prive.demandes add column if not exists complement_attendu text; alter table prive.demandes drop constraint if exists demandes_attendu_check; alter table prive.demandes add constraint demandes_attendu_check check (complement_attendu in ('justificatif','courriel'));
+update prive.demandes set complement_attendu = 'justificatif' where complement is not null and complement_attendu is null; -- dans le doute, un document est attendu
 alter table prive.comptes add column if not exists a_prouver_depuis timestamptz;
 alter table prive.courriels add column if not exists contexte text;
 -- Demandes en attente fondées sur le seul e-mail : la confirmation est gardée, la personne est invitée à présenter une preuve
@@ -26,20 +28,32 @@ delete from prive.demandes where methode = 'mail';
 alter table prive.demandes drop constraint if exists demandes_methode_check; alter table prive.demandes add constraint demandes_methode_check check (methode in ('carte','parrain'));
 -- Dernier rempart : aucune écriture, même depuis l'éditeur SQL, ne valide un compte sur la foi d'un e-mail
 create or replace function prive.exiger_preuve() returns trigger language plpgsql set search_path = '' as $$
-begin if new.statut = 'verifie' and (tg_op = 'INSERT' or old.statut = 'en_attente') and coalesce(new.methode, '') not in ('carte','parrain','fondateur')
+begin if new.statut = 'verifie' and (tg_op = 'INSERT' or old.statut <> 'verifie') and coalesce(new.methode, '') not in ('carte','parrain','fondateur')
     or new.methode = 'mail' and (tg_op = 'INSERT' or old.methode is distinct from 'mail') then
     raise exception 'Une adresse e-mail ne suffit pas : il faut un justificatif professionnel ou un parrainage'; end if; return new; end $$;
+create or replace function prive.admission_prouvee(p_methode text) returns boolean language sql immutable set search_path = '' as $$ select coalesce(p_methode in ('carte','parrain','fondateur'), false) $$;
 create or replace trigger exiger_preuve before insert or update of statut, methode on prive.comptes for each row execute function prive.exiger_preuve();
 create or replace function prive.peut_parrainer(p uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from prive.comptes c where c.id = p and (c.statut = 'verifie' or (c.statut = 'suspendu' and c.suspendu_jusqu_a <= now())) and coalesce(c.methode, '') <> 'mail') $$;
 create or replace function prive.controles_attendus(p_methode text) returns text[] language sql immutable set search_path = '' as $$ select case p_methode when 'carte' then array['identite','profession','appartenance','authenticite'] when 'parrain' then array['attestation','coherence'] end $$;
 create or replace function prive.demande_a_examiner(d prive.demandes) returns boolean language sql stable security definer set search_path = '' as $$
-  select d.complement is null or exists (select 1 from prive.confirmations_mail x where x.user_id = d.user_id and x.confirme_le > d.complement_le) $$;
+  -- Un e-mail confirmé ne répond qu'à une demande d'e-mail. Un justificatif demandé exige un nouveau dépôt, qui efface la demande de complément
+  select d.complement is null or (coalesce(d.complement_attendu = 'courriel', false) and exists (select 1 from prive.confirmations_mail x where x.user_id = d.user_id and x.confirme_le > d.complement_le)) $$;
+-- Fin d'une suspension, levée d'un bannissement : sans preuve d'admission, l'accès ne revient pas de lui-même
+create or replace function prive.est_membre_actif() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from prive.comptes c where c.id = auth.uid() and (c.statut = 'verifie' or (c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() and prive.admission_prouvee(c.methode)))) $$;
+create or replace function prive.regulariser_compte(p uuid, p_texte text) returns void language plpgsql security definer set search_path = '' as $$
+declare equipe boolean; begin select moderateur or verificateur into equipe from prive.comptes where id = p and not administrateur for update; if not found then return; end if; -- jamais un administrateur
+  update prive.comptes set statut = 'en_attente', verifie_le = null, methode = null, moderateur = false, verificateur = false, habilite = false, suspendu_jusqu_a = null, motif = null, a_prouver_depuis = now() where id = p; delete from prive.presences where user_id = p;
+  update prive.invitations set revoquee = true where cree_par = p and utilise_le is null;
+  insert into prive.courriels (user_id, genre, motif) values (p, 'complement', p_texte || ' Pour protéger tous les membres, chacun présente désormais un justificatif professionnel ou un parrainage. Votre compte et votre pseudonyme sont conservés pendant 30 jours.');
+  perform prive.noter('verification', 'compte à régulariser', p, case when equipe then 'droits d''équipe retirés' end); perform prive.diffuser('{}'::jsonb, 'compte', 'membre:' || p); end $$;
 create or replace function prive.deposer(p_user uuid, p_methode text, p_domaine text, p_nominatif boolean, p_fichier text, p_parrain uuid) returns void language plpgsql security definer set search_path = '' as $$
 begin if p_methode is null or p_methode not in ('carte','parrain') then raise exception 'Il faut un justificatif professionnel ou un parrainage'; end if;
+  if exists (select 1 from prive.demandes d where d.user_id = p_user and d.complement is not null and d.methode = p_methode and d.fichier is not distinct from p_fichier and d.parrain is not distinct from p_parrain) then raise exception 'Cette preuve est déjà dans votre dossier : présentez-en une autre'; end if;
   insert into prive.fichiers_a_effacer (chemin) select fichier from prive.demandes where user_id = p_user and fichier is not null and fichier is distinct from p_fichier on conflict do nothing;
   insert into prive.demandes (user_id, methode, domaine, nominatif, fichier, parrain) values (p_user, p_methode, p_domaine, p_nominatif, p_fichier, p_parrain)
-  on conflict (user_id) do update set methode = excluded.methode, domaine = excluded.domaine, nominatif = excluded.nominatif, fichier = excluded.fichier, parrain = excluded.parrain, complement = null, complement_le = null, nature = null, cree_le = now();
+  on conflict (user_id) do update set methode = excluded.methode, domaine = excluded.domaine, nominatif = excluded.nominatif, fichier = excluded.fichier, parrain = excluded.parrain, complement = null, complement_le = null, complement_attendu = null, nature = null, cree_le = now();
   update prive.comptes set refuse_le = null, motif = null where id = p_user;
 end $$;
 -- Confirmer son adresse professionnelle complète un dossier. Cela ne crée plus de demande
@@ -86,9 +100,12 @@ language plpgsql stable security definer set search_path = '' as $$ begin perfor
   from prive.demandes d join public.profils p on p.id = d.user_id left join public.profils q on q.id = d.parrain left join prive.confirmations_mail x on x.user_id = d.user_id
   cross join lateral (select case when d.parrain = auth.uid() then 'Vous êtes son parrain : une autre personne décide' when d.methode = 'carte' and not prive.est_habilite() then 'Réservé aux personnes habilitées à voir les justificatifs' end as raison) b
   order by prive.demande_a_examiner(d) desc, d.cree_le; end $$;
-create or replace function public.demander_complement(p_user uuid, p_texte text) returns void language plpgsql security definer set search_path = '' as $$
+drop function if exists public.demander_complement(uuid, text);
+create or replace function public.demander_complement(p_user uuid, p_texte text, p_attendu text default 'justificatif') returns void language plpgsql security definer set search_path = '' as $$
 begin perform prive.exiger(prive.est_verificateur()); if length(trim(coalesce(p_texte, ''))) not between 10 and 300 then raise exception 'Précisez le complément attendu : entre 10 et 300 caractères'; end if;
-  update prive.demandes set complement = trim(p_texte), complement_le = now() where user_id = p_user; perform prive.exiger(found);
+  if p_attendu is null or p_attendu not in ('justificatif','courriel') then raise exception 'Précisez ce que vous attendez : un justificatif ou la confirmation de l''e-mail'; end if;
+  if p_attendu = 'courriel' and exists (select 1 from prive.confirmations_mail x where x.user_id = p_user) then raise exception 'Son e-mail professionnel est déjà confirmé'; end if;
+  update prive.demandes set complement = trim(p_texte), complement_le = now(), complement_attendu = p_attendu where user_id = p_user; perform prive.exiger(found);
   insert into prive.courriels (user_id, genre, motif) values (p_user, 'complement', p_texte);
   perform prive.noter('verification', 'complément demandé', p_user); perform prive.diffuser('{}'::jsonb, 'compte', 'membre:' || p_user); end $$;
 drop function if exists public.decider_demande(uuid, boolean, text);
@@ -97,6 +114,7 @@ declare d prive.demandes; begin perform prive.exiger(prive.est_verificateur() an
   select * into d from prive.demandes where user_id = p_user for update; perform prive.exiger(d.user_id is not null);
   if d.parrain = auth.uid() then raise exception 'Le parrain ne peut pas valider son filleul' using errcode = '42501'; end if;
   if p_accepter and d.methode not in ('carte','parrain') then raise exception 'Une adresse e-mail ne suffit pas : il faut un justificatif professionnel ou un parrainage'; end if;
+  if p_accepter and not prive.demande_a_examiner(d) then raise exception 'Le complément demandé n’a pas été reçu : attendez la réponse du candidat, ou refusez la demande'; end if;
   if d.methode = 'parrain' and p_accepter and (d.parrain is null or not prive.peut_parrainer(d.parrain)) then raise exception 'Le parrain n’est plus membre vérifié'; end if;
   if d.methode = 'carte' then perform prive.exiger(prive.est_habilite());
     if p_accepter and not exists (select 1 from prive.acces_justificatifs where lecteur = auth.uid() and fichier = d.fichier) then raise exception 'Ouvrez d’abord le justificatif'; end if; end if;
@@ -113,10 +131,10 @@ declare d prive.demandes; begin perform prive.exiger(prive.est_verificateur() an
   perform prive.noter('verification', case when p_accepter then 'demande validée' else 'demande refusée' end, p_user, d.methode); perform prive.diffuser('{}'::jsonb, 'compte', 'membre:' || p_user); end $$;
 create or replace function public.mon_compte() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'pseudo', p.pseudo, 'metier', p.metier,
-      'statut', case when c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() then 'verifie' else c.statut end,
+      'statut', case when c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() and prive.admission_prouvee(c.methode) then 'verifie' else c.statut end,
       'moderateur', c.moderateur or c.administrateur, 'verificateur', c.verificateur or c.administrateur, 'administrateur', c.administrateur, 'habilite', c.habilite, 'motif', c.motif, 'suspendu_jusqu_a', c.suspendu_jusqu_a, 'refuse', c.refuse_le is not null,
       'presence', c.presence, 'departement', c.departement, 'departement_visible', c.departement_visible, 'ouvert', r.ouvert,
-      'conservation_jours', r.conservation_jours, 'charte', prive.charte_en_vigueur(), 'charte_acceptee', prive.charte_acceptee(), 'avis', (select count(*) from prive.avis a where a.membre = c.id and a.lu_le is null), 'courriel_confirme', (select x.domaine from prive.confirmations_mail x where x.user_id = c.id), 'demande', (select jsonb_build_object('methode', d.methode, 'nature', d.nature, 'complement', d.complement, 'cree_le', d.cree_le) from prive.demandes d where d.user_id = c.id))
+      'conservation_jours', r.conservation_jours, 'charte', prive.charte_en_vigueur(), 'charte_acceptee', prive.charte_acceptee(), 'avis', (select count(*) from prive.avis a where a.membre = c.id and a.lu_le is null), 'courriel_confirme', (select x.domaine from prive.confirmations_mail x where x.user_id = c.id), 'demande', (select jsonb_build_object('methode', d.methode, 'nature', d.nature, 'complement', d.complement, 'complement_attendu', d.complement_attendu, 'complement_recu', d.complement is not null and prive.demande_a_examiner(d), 'cree_le', d.cree_le) from prive.demandes d where d.user_id = c.id))
   from prive.comptes c join public.profils p on p.id = c.id cross join prive.reglages r where c.id = auth.uid() $$;
 create or replace function public.apercu() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin perform prive.exiger(prive.est_moderateur() or prive.est_verificateur()); return jsonb_strip_nulls(jsonb_build_object(
@@ -129,12 +147,17 @@ begin perform prive.exiger(prive.est_moderateur() or prive.est_verificateur()); 
   'preuves', case when prive.est_admin() then (select count(*) from prive.dossiers_preuves d where d.expire_le < now() + interval '15 days') end)); end $$;
 -- Régularisation des comptes admis autrefois par e-mail. N'est appelée par rien : seulement par regularisation_mail.sql, sur décision du responsable
 create or replace function prive.regulariser_comptes_mail() returns int language plpgsql security definer set search_path = '' as $$
-declare c record; n int := 0; begin -- les droits d'équipe sont retirés : à rendre à la main après contrôle
-  for c in select id, moderateur or verificateur as equipe from prive.comptes where statut = 'verifie' and methode = 'mail' and not administrateur for update loop n := n + 1;
-    update prive.comptes set statut = 'en_attente', verifie_le = null, methode = null, moderateur = false, verificateur = false, habilite = false, a_prouver_depuis = now() where id = c.id; delete from prive.presences where user_id = c.id;
-    update prive.invitations set revoquee = true where cree_par = c.id and utilise_le is null;
-    insert into prive.courriels (user_id, genre, motif) values (c.id, 'complement', 'Votre accès avait été validé sur la seule foi de votre adresse professionnelle. Pour protéger tous les membres, chacun présente désormais un justificatif professionnel ou un parrainage. Votre compte et votre pseudonyme sont conservés pendant 30 jours.');
-    perform prive.noter('verification', 'compte à régulariser', c.id, case when c.equipe then 'droits d''équipe retirés' end); perform prive.diffuser('{}'::jsonb, 'compte', 'membre:' || c.id); end loop; return n; end $$;
+declare c record; n int := 0; begin for c in select id from prive.comptes where statut = 'verifie' and methode = 'mail' and not administrateur for update loop
+    n := n + 1; perform prive.regulariser_compte(c.id, 'Votre accès avait été validé sur la seule foi de votre adresse professionnelle.'); end loop; return n; end $$;
+-- Rétablir ne rend l'accès qu'à un compte admis sur preuve. Les autres repassent par l'admission
+create or replace function public.retablir_membre(p_user uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare s text; sans_preuve boolean; begin select statut, verifie_le is not null and not prive.admission_prouvee(methode) into s, sans_preuve from prive.comptes where id = p_user;
+  perform prive.exiger((s = 'suspendu' and prive.est_moderateur() and prive.sanctionnable(p_user)) or (s = 'banni' and prive.est_admin()));
+  if sans_preuve then update prive.empreintes set banni = false where user_id = p_user; perform prive.noter('moderation', 'membre rétabli', p_user, 'admission à régulariser');
+    perform prive.regulariser_compte(p_user, 'La sanction qui visait votre compte est levée. Votre accès reste à confirmer : il avait été validé sur la seule foi de votre adresse professionnelle.'); return; end if;
+  -- Un compte banni avant toute vérification repasse par la vérification
+  update prive.comptes set statut = case when verifie_le is null then 'en_attente' else 'verifie' end, suspendu_jusqu_a = null, motif = null where id = p_user;
+  update prive.empreintes set banni = false where user_id = p_user; perform prive.noter('moderation', 'membre rétabli', p_user); perform prive.aviser(p_user, 'retablissement'); end $$;
 drop function if exists public.serveur_courriels_a_envoyer();
 create function public.serveur_courriels_a_envoyer() returns table (id bigint, adresse text, pseudo text, genre text, motif text, contexte text) language plpgsql security definer set search_path = '' as $$
 begin if (select coalesce(sum(courriels), 0) from prive.stats_jour where jour = prive.jour()) >= 250 then return; end if; -- garde une marge pour les mots de passe oubliés
@@ -165,7 +188,8 @@ begin
   delete from public.messages where cree_le <= prive.limite_conservation();
   delete from prive.compteurs where le < now() - interval '1 day';
   delete from prive.codes_mail where expire_le < now(); delete from prive.acces_justificatifs where expire_le < now() - interval '1 day';
-  update prive.comptes set statut = 'verifie', suspendu_jusqu_a = null, motif = null where statut = 'suspendu' and suspendu_jusqu_a <= now();
+  perform prive.regulariser_compte(c.id, 'Votre suspension est terminée. Votre accès reste à confirmer : il avait été validé sur la seule foi de votre adresse professionnelle.') from prive.comptes c where c.statut = 'suspendu' and c.suspendu_jusqu_a <= now() and not c.administrateur and not prive.admission_prouvee(c.methode);
+  update prive.comptes set statut = 'verifie', suspendu_jusqu_a = null, motif = null where statut = 'suspendu' and suspendu_jusqu_a <= now() and prive.admission_prouvee(methode);
   -- Un justificatif ne vit jamais plus de 7 jours, même sans décision
   insert into prive.fichiers_a_effacer (chemin) select fichier from prive.demandes where fichier is not null and cree_le < now() - interval '7 days' on conflict do nothing;
   delete from prive.demandes where fichier is not null and cree_le < now() - interval '7 days';
@@ -655,8 +679,8 @@ $texte$, $texte$<!DOCTYPE html>
 $texte$) on conflict (version) do nothing;
 
 do $$ declare f regprocedure; begin
-  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'prive' and p.proname in ('exiger_preuve','peut_parrainer','controles_attendus','demande_a_examiner','deposer','regulariser_comptes_mail','alerter','purger','exiger_reference','ajouter_domaine','publier_charte','figer_charte') loop execute format('revoke all on function %s from public, anon, authenticated, service_role', f); end loop;
-  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('confirmer_code','demander_par_carte','demander_par_parrainage','creer_parrainage','lister_demandes','demander_complement','decider_demande','mon_compte','apercu','preserver_signalement','poser_preservation_judiciaire','lister_preuves','consulter_preuve','lister_signalements','approuver_domaine','importer_domaines','lister_domaines') loop
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'prive' and p.proname in ('exiger_preuve','admission_prouvee','regulariser_compte','peut_parrainer','controles_attendus','demande_a_examiner','deposer','regulariser_comptes_mail','alerter','purger','exiger_reference','ajouter_domaine','publier_charte','figer_charte') loop execute format('revoke all on function %s from public, anon, authenticated, service_role', f); end loop;
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('confirmer_code','demander_par_carte','demander_par_parrainage','creer_parrainage','lister_demandes','demander_complement','decider_demande','mon_compte','retablir_membre','apercu','preserver_signalement','poser_preservation_judiciaire','lister_preuves','consulter_preuve','lister_signalements','approuver_domaine','importer_domaines','lister_domaines') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f); execute format('grant execute on function %s to authenticated', f); end loop;
   revoke all on function public.serveur_courriels_a_envoyer() from public, anon, authenticated; grant execute on function public.serveur_courriels_a_envoyer() to service_role; end $$;
 commit;

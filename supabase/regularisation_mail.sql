@@ -3,7 +3,7 @@
 -- Étape 2, pour agir : remplacez « non » par « oui » dans la ligne ci-dessous, puis exécutez de nouveau.
 -- Effet : ces comptes repassent « en attente », gardent pseudonyme et compte, perdent l'accès aux salons et leurs droits d'équipe, et reçoivent un e-mail.
 --         Ils ont 30 jours pour présenter un justificatif ou un parrainage. Ensuite, le compte est effacé.
--- Sécurité : si un seul compte administrateur changeait, tout serait annulé. Un compte suspendu n'est pas touché : relancez après sa suspension.
+-- Sécurité : si un seul compte administrateur changeait, tout serait annulé. Un compte suspendu n'est pas touché ici : à la fin de sa sanction, il repassera de lui-même par l'admission. Un compte banni aussi, si le bannissement est levé.
 do $regul$
 declare agir text := 'non';
   avant jsonb; apres jsonb; n int; begin
@@ -22,6 +22,6 @@ select compte, situation, effet from (
   select 0 as rang, 'Comptes régularisés à l''instant' as compte, current_setting('caserne.regularises', true) as situation, '' as effet
   union all select 1, p.pseudo, 'administrateur, ' || c.statut || ', admis par : ' || coalesce(c.methode, 'inconnu') || case when exists (select 1 from auth.mfa_factors f where f.user_id = c.id and f.status = 'verified') then ', double authentification active' else ', SANS double authentification' end, 'jamais touché'
     from prive.comptes c join public.profils p on p.id = c.id where c.administrateur
-  union all select 2, p.pseudo, c.statut || ', admis par e-mail' || case when c.moderateur or c.verificateur then ', avec droits d''équipe' else '' end, case when c.statut = 'verifie' then 'repasse en attente' || case when c.moderateur or c.verificateur then ', droits à rendre à la main' else '' end else 'non touché : à revoir après la suspension' end
+  union all select 2, p.pseudo, c.statut || ', admis par e-mail' || case when c.moderateur or c.verificateur then ', avec droits d''équipe' else '' end, case when c.statut = 'verifie' then 'repasse en attente' || case when c.moderateur or c.verificateur then ', droits à rendre à la main' else '' end else 'passera en attente à la fin de sa suspension' end
     from prive.comptes c join public.profils p on p.id = c.id where c.methode = 'mail' and not c.administrateur and c.statut in ('verifie','suspendu')
 ) t order by rang, compte;
