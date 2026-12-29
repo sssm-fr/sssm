@@ -316,6 +316,10 @@ dialog textarea,.zone{width:100%;min-height:80px;padding:10px 12px;border:1px so
 @media(max-height:560px){.vue-salon{display:none}}
 @media(min-width:861px){.facade .baie{background-image:none}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Avis de l'équipe */
+.bandeau-avis{flex:none;min-height:44px;padding:8px 24px;text-align:start;font-weight:700;background:light-dark(#fdeccd,#2b2416);text-decoration:underline;text-underline-offset:3px}
+.avis{border-top:1px solid var(--trait);padding:12px 0}.avis.nouveau{box-shadow:inset 5px 0 var(--rouge);padding-inline-start:16px}
+.motif{font-size:14px;font-weight:600}.motif select{height:44px;min-width:210px;font-weight:400}.liste-lot{max-height:38dvh;overflow:auto;margin:8px 0;padding-inline-start:20px}
 /* Intégrité d'une preuve */
 .integrite{border-radius:7px;padding:11px 14px;margin:10px 0;font-weight:600;background:light-dark(#e2f3e8,#10301f);box-shadow:inset 5px 0 var(--dispo)}.integrite small{display:block;font-weight:400}
 .integrite.anomalie{background:light-dark(#fde5e4,#3a1218);box-shadow:inset 5px 0 light-dark(#b5161e,#ff5a62)}

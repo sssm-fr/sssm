@@ -26,7 +26,7 @@ for _ in range(100):
     try: http("/", methode="GET"); break
     except OSError: time.sleep(.1)
 def inscrire(pseudo, metier, code):
-    return sql(f"insert into auth.users (aud, role, email, raw_user_meta_data, email_confirmed_at) values ('authenticated','authenticated','{pseudo.lower()}@essai.invalid', jsonb_build_object('pseudo','{pseudo}','metier','{metier}','code','{code}','charte','1'), now()) returning id")
+    return sql(f"insert into auth.users (aud, role, email, raw_user_meta_data, email_confirmed_at) values ('authenticated','authenticated','{pseudo.lower()}@essai.invalid', jsonb_build_object('pseudo','{pseudo}','metier','{metier}','code','{code}','charte',prive.charte_en_vigueur()::text), now()) returning id")
 def invitation(): return sql("with c as (select prive.nouveau_code('CAS') c), i as (insert into prive.invitations (code_hash, genre, expire_le) select prive.hacher(c), 'invitation', now() + interval '1 day' from c returning 1) select c from c, i")
 admin = inscrire("Patronne", "medecin", sql("select prive.premiere_invitation()")); sql("select prive.nommer_premier_admin('Patronne')")
 
@@ -66,7 +66,7 @@ def service(chemin, corps):
     if isinstance(d, dict) and "requires a WHERE" in str(d.get("message")): heurts.append(chemin)
     return s, d
 rpc("changer_reglages", admin, p={"inscriptions_ouvertes": True, "messages_par_minute": 60})
-ok("accepter_charte", admin, p_version=1); ok("mon_compte", admin); ok("lire_reglages", admin); ok("apercu", admin); ok("statistiques", admin, p_jours=30); ok("export_partenaires", admin); ok("lister_journal", admin); ok("lister_domaines", admin)
+ok("accepter_charte", admin, p_version=2); ok("mon_compte", admin); ok("lire_reglages", admin); ok("apercu", admin); ok("statistiques", admin, p_jours=30); ok("export_partenaires", admin); ok("lister_journal", admin); ok("lister_domaines", admin)
 ok("approuver_domaine", admin, p_domaine="sdis-a.example"); ok("approuver_domaine", admin, p_domaine="sdis-b.example"); ok("retirer_domaine", admin, p_domaine="sdis-b.example")
 ok("creer_invitation", admin); ok("creer_invitation", admin); ok("lister_invitations", admin); ok("revoquer_invitation", admin, p_id=sql("select id from prive.invitations where utilise_le is null and genre = 'invitation' order by cree_le desc limit 1"))
 alice = inscrire("Alice", "infirmier", invitation())
@@ -94,7 +94,7 @@ if sql("select to_regprocedure('public.clore_preuve(bigint,text)') is not null")
     sql(f"update prive.preservations_judiciaires set levee_le = now() - interval '4 days' where dossier = {d}"); ok("clore_preuve", admin, p_id=d, p_motif="contrôle essai")
 ok("traiter_signalement", alice, p_id=int(sg[0]), p_retirer=True); ok("traiter_signalement", alice, p_id=int(sg[1]), p_retirer=False); ok("supprimer_message", bruno, p_id=int(ids[2]))
 r = http("/blocages", {"bloque": bruno}, chloe); verifie("X7 bloquer un membre", r[0] == 201, r); r = http(f"/blocages?bloque=eq.{bruno}", None, chloe, methode="DELETE"); verifie("X8 débloquer un membre", r[0] == 204, r)
-ok("suspendre_membre", alice, p_user=chloe, p_heures=1, p_motif="essai"); ok("retablir_membre", alice, p_user=chloe); ok("bannir_membre", admin, p_user=chloe, p_motif="essai"); ok("quitter", bruno); ok("supprimer_mon_compte", bruno)
+ok("suspendre_membre", alice, p_user=chloe, p_heures=1, p_motif="propos"); ok("retablir_membre", alice, p_user=chloe); ok("mes_avis", chloe); ok("bannir_membre", admin, p_user=chloe, p_motif="recidive"); ok("quitter", bruno); ok("supprimer_mon_compte", bruno)
 verifie("X9 compte réellement supprimé", sql(f"select count(*) from auth.users where id = '{bruno}'") == "0")
 
 # 3. Fermeture d'urgence : la branche qui efface les présences et le total public
