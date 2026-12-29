@@ -6,7 +6,7 @@ U=""; if [ "$(id -u)" = 0 ]; then chown postgres "$D"; U="runuser -u postgres --
 trap 'kill ${S:-0} 2>/dev/null; $U "$B/pg_ctl" -D "$D/d" -m immediate stop >/dev/null 2>&1; rm -rf "$D"' EXIT
 $U "$B/initdb" -D "$D/d" -U chef -A trust -E UTF8 --locale=C.UTF-8 >/dev/null; $U "$B/pg_ctl" -D "$D/d" -o "-p $P -k $D" -w start >/dev/null
 q() { psql -h "$D" -p "$P" -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
-q -U chef -f "$R/tests/local/faux_supabase.sql"; for f in "$R"/migrations/*.sql; do q -U proprietaire -o /dev/null -f "$f"; done
+q -U chef -f "$R/tests/local/faux_supabase.sql"; for f in "$R"/migrations/*.sql; do [ -n "${SANS_PHOTOS:-}" ] && [[ "$f" == *photos* ]] && continue; q -U proprietaire -o /dev/null -f "$f"; done
 q -U proprietaire -c "create function realtime.annonce() returns trigger language plpgsql security definer as \$\$ begin if new.payload is not null then perform pg_notify('banc', json_build_object('topic', new.topic, 'event', new.event, 'payload', new.payload)::text); end if; return new; end \$\$; create trigger annonce after insert on realtime.messages for each row execute function realtime.annonce();"
 . "$R/tests/local/outils_api.sh"; q -U chef -c "alter role proprietaire set session_preload_libraries = 'safeupdate'" # même protection que l'API de Supabase
 [ -d "$I/node_modules" ] || (cd "$I" && npm i --no-audit --no-fund >/dev/null 2>&1)
