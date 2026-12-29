@@ -167,3 +167,4 @@ Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à expor
 **Contrôle du compte administrateur** : `verifier_administrateur.sql`, en lecture seule. Attendu : douze lignes « OK » tant que La Caserne est fermée.
 
 **Pendant les essais réels** : `controle_essais.sql`, en lecture seule, montre l'état des comptes, fichiers, e-mails et tâches.
+- **Référentiel des domaines** : `construire_domaines.py extraction.json AAAA-MM-JJ` le reconstruit depuis une extraction de l'Annuaire de l'administration. Un domaine vient toujours d'une adresse e-mail publiée, jamais d'un site. Les sources déjà vérifiées sont gardées. Les services écartés vont dans `domaines_a_verifier.csv`, à ne pas importer.

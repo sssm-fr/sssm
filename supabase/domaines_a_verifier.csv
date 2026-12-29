@@ -1,0 +1,20 @@
+departement;service;domaine_ecarte;raison;fiche;etat
+02;SDIS - Aisne;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/hauts-de-france/aisne/f0dd72dd-9472-41e4-985b-bb3478daa9a4;à vérifier
+08;SDIS - Ardennes;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/grand-est/ardennes/9e23f524-c586-4e7b-bed9-128f2aabda25;à vérifier
+12;SDIS - Aveyron;sdis11.fr;domaine portant le numéro d'un autre département;https://lannuaire.service-public.gouv.fr/occitanie/aveyron/e21df921-647c-42b0-b1aa-c331e7930f6e;résolu par une autre source
+25;SDIS - Doubs;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/bourgogne-franche-comte/doubs/fd33b1cb-4a1f-4880-9089-e02dadbd95f2;à vérifier
+30;SDIS - Gard;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/occitanie/gard/14769a2f-46b3-4958-a875-2557481bf06f;à vérifier
+31;SDIS - Haute-Garonne;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/occitanie/haute-garonne/fcf84c27-90a0-408d-983c-22816f3c7e3a;à vérifier
+35;SDIS - Ille-et-Vilaine;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/bretagne/ille-et-vilaine/7f1e2e6b-af48-4087-8633-736b05b8353d;à vérifier
+36;SDIS - Indre;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/centre-val-de-loire/indre/a710a0c0-eeb5-40c3-a8c6-8f20f9ff3e11;à vérifier
+42;SDIS - Loire;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/auvergne-rhone-alpes/loire/e4073211-4ed9-4a39-942e-f59325de933d;à vérifier
+44;SDIS - Loire-Atlantique;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/pays-de-la-loire/loire-atlantique/54ddf734-ba5e-4ed7-98e3-f80902b0e79e;résolu par une autre source
+47;SDIS - Lot-et-Garonne;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/nouvelle-aquitaine/lot-et-garonne/a380289b-41f1-42de-8093-e915288655bb;à vérifier
+54;SDIS - Meurthe-et-Moselle;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/grand-est/meurthe-et-moselle/a8eeb838-5b08-488b-9116-f6c86e87bb04;à vérifier
+67;SDIS - Bas-Rhin;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/grand-est/bas-rhin/0adde606-70ad-4eb2-8f5a-e4e6f29a6d4e;à vérifier
+75;BSPP;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/ile-de-france/paris/0aebf484-ff3c-4157-ade8-e835ba710cb2;résolu par une autre source
+78;SDIS - Yvelines;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/ile-de-france/yvelines/49182799-4ec0-4659-9186-70b6eb8a300b;à vérifier
+84;SDIS - Vaucluse;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/provence-alpes-cote-d-azur/vaucluse/385ee7f1-173d-4ac3-8b01-f348e1da9a3a;à vérifier
+86;SDIS - Vienne;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/nouvelle-aquitaine/vienne/2b43b4f5-497c-49d2-baeb-8895b906cf3b;à vérifier
+91;SDIS - Essonne;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/ile-de-france/essonne/27308b4c-c771-495d-9f7e-988a61d63f16;à vérifier
+973;SDIS - Guyane;;aucun e-mail dans l'annuaire;https://lannuaire.service-public.gouv.fr/guyane/guyane/80538cc9-8728-43b8-8ff5-d6ab7e3e12e6;à vérifier
