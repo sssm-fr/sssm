@@ -242,6 +242,6 @@ with sync_playwright() as p:
     for w in(320,360,390):
         a.set_viewport_size({"width":w,"height":700})
         for r in("apercu","preuves","membres","statistiques","reglages"): rub(a,r); x=a.evaluate("document.documentElement.scrollWidth-innerWidth"); x>0 and T(f"débordement {w} {r}",False,x)
-    T(f"{len(essayes)} champs de l'administration essayés au vrai clic",len(essayes)>=16,sorted(essayes)); print("     "," | ".join(sorted(essayes)))
+    T(f"{len(essayes)} champs de l'administration essayés au vrai clic",len(essayes)>=(14 if os.environ.get("SANS_PHOTOS") else 16),sorted(essayes)); print("     "," | ".join(sorted(essayes)))
     T("aucune erreur JavaScript ni violation CSP",not errs,errs[:4]); nav.close()
 print(f"\n{len(KO)} échec(s)"); sys.exit(bool(KO))
