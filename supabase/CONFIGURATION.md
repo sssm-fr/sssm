@@ -63,7 +63,7 @@ inconnues** : les fonctions Supabase n'ont pas d'adresse fixe. Brevo peut l'acti
 1. Integrations > Vault : créez le secret `caserne_taches`, avec exactement la valeur de `CASERNE_TACHES`.
 2. SQL Editor : exécutez `planification.sql`. Attendu : cinq tâches actives.
 3. Exécutez `controle_taches.sql`, en deux temps. Attendu : deux fois 200.
-4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (470 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
+4. Relancez `tests/securite.sql`, en entier : toujours 0 échec. Il se relance sans risque sur une base contenant de vrais comptes (504 contrôles) ; `Z1` et `Z2` prouvent que les lignes existantes sont intactes.
 
 ## 8. Page d'essai et premier administrateur
 **Page d'essai**, provisoire, hors de sssm.fr :
@@ -96,7 +96,8 @@ une sauvegarde contient des données que la purge a retirées. Essai de restaura
 - [ ] Clavier et navigation testés sur un vrai iPhone et un vrai Android
 - [ ] Restauration d'une sauvegarde réussie
 - [ ] Responsable de traitement nommé ; charte et politique de confidentialité validées ; mentions légales de sssm.fr corrigées
-- [ ] **BLOQUANT : version de la charte acceptée enregistrée pour chaque compte**, en plus de la date. Nouvelle acceptation demandée quand le texte change, y compris aux comptes créés pendant les essais
+- [x] Version de la charte acceptée enregistrée pour chaque compte (correctif n° 5)
+- [ ] **BLOQUANT : charte, confidentialité et mentions légales complétées** (passages surlignés) et relues par un juriste, puis publiées comme version 2
 - [ ] **BLOQUANT : durées de conservation validées juridiquement, par écrit** (tableau ci-dessous). Question à trancher : La Caserne relève-t-elle des obligations des hébergeurs (LCEN, article 6 ; décrets n° 2021-1362 et 2021-1363) ? Tant que ce point n'est pas validé, La Caserne reste fermée
 - [ ] Membres informés, avant l'inscription, de ce qui est gardé après leur départ : signalements, preuves d'incident, traces de sécurité, avec finalités et durées
 - [ ] Personne chargée des dossiers de preuves désignée ; conduite à tenir en cas de demande d'une autorité
@@ -130,7 +131,17 @@ Une préservation dure 180 jours. Dans les 30 derniers jours, réexamen motivé 
 
 **Correctif n° 4, réglages** : `migrations/20261228200000_where_obligatoire.sql`, avant ou après les n° 2 et 3. L'API de Supabase charge `safeupdate`, qui refuse tout `UPDATE` ou `DELETE` sans `WHERE` (HTTP 400, code 21000), même dans une fonction. L'éditeur SQL ne la charge pas. Ne jamais désactiver cette protection : écrire la condition. `W1` à `W5` de `securite.sql` surveillent ce point.
 
-**Tests locaux** : `tests/local/lancer.sh` exécute les contrôles sous cette protection. `API=tests/local/essai_api.py tests/local/lancer.sh` appelle les 55 fonctions à travers un vrai PostgREST, avec les rôles, jetons et délais de Supabase.
+**Correctif n° 5, bêta** : `migrations/20261229090000_beta.sql`, après les n° 2, 3 et 4, puis nouvelle page aussitôt. Retour en arrière : `retour_beta.sql` et ancienne page.
+- **Durée des preuves** : elle suit le message, pas le dossier. Clore puis recréer, ou passer par un autre signalement du même message, ne la remet pas à zéro : 180 jours sans réexamen, un an au total, sauf demande d'une autorité. Lever une préservation judiciaire rétablit aussitôt la limite d'un an.
+- **Empreinte d'adresse institutionnelle** : effacée au départ du membre, gardée en cas de bannissement.
+- **Charte** : version et date d'acceptation dans `prive.acceptations`. Sans la version en vigueur, pas d'accès aux salons ; l'administration reste accessible.
+
+**Publier une nouvelle version de la charte** (charte ou politique de confidentialité) :
+1. Modifiez `caserne/charte.html` et `caserne/confidentialite.html`, dont la ligne « Version ». Dans `caserne/app.js`, augmentez `CHARTE`. Gardez une copie de l'ancienne version.
+2. Calculez l'empreinte : `cat charte.html confidentialite.html | sha256sum`. Déployez la page.
+3. SQL Editor : `select prive.publier_charte(2, 'empreinte');`. Tous les membres connectés sont invités à accepter.
+
+**Tests locaux** : `tests/local/lancer.sh` exécute les contrôles sous cette protection. `API=tests/local/essai_api.py tests/local/lancer.sh` appelle les 56 fonctions à travers un vrai PostgREST, avec les rôles, jetons et délais de Supabase.
 
 Ces mécanismes ne couvrent pas les journaux de la plateforme Supabase, à exporter sans attendre. **Ne désactivez pas** l'écriture du journal d'Auth dans la base (Authentication > Audit Logs) : ces traces n'existeraient plus que dans la plateforme.
 

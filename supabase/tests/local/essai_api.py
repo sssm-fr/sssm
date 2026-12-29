@@ -26,7 +26,7 @@ for _ in range(100):
     try: http("/", methode="GET"); break
     except OSError: time.sleep(.1)
 def inscrire(pseudo, metier, code):
-    return sql(f"insert into auth.users (aud, role, email, raw_user_meta_data, email_confirmed_at) values ('authenticated','authenticated','{pseudo.lower()}@essai.invalid', jsonb_build_object('pseudo','{pseudo}','metier','{metier}','code','{code}','charte','oui'), now()) returning id")
+    return sql(f"insert into auth.users (aud, role, email, raw_user_meta_data, email_confirmed_at) values ('authenticated','authenticated','{pseudo.lower()}@essai.invalid', jsonb_build_object('pseudo','{pseudo}','metier','{metier}','code','{code}','charte','1'), now()) returning id")
 def invitation(): return sql("with c as (select prive.nouveau_code('CAS') c), i as (insert into prive.invitations (code_hash, genre, expire_le) select prive.hacher(c), 'invitation', now() + interval '1 day' from c returning 1) select c from c, i")
 admin = inscrire("Patronne", "medecin", sql("select prive.premiere_invitation()")); sql("select prive.nommer_premier_admin('Patronne')")
 
@@ -66,7 +66,7 @@ def service(chemin, corps):
     if isinstance(d, dict) and "requires a WHERE" in str(d.get("message")): heurts.append(chemin)
     return s, d
 rpc("changer_reglages", admin, p={"inscriptions_ouvertes": True, "messages_par_minute": 60})
-ok("mon_compte", admin); ok("lire_reglages", admin); ok("apercu", admin); ok("statistiques", admin, p_jours=30); ok("export_partenaires", admin); ok("lister_journal", admin); ok("lister_domaines", admin)
+ok("accepter_charte", admin, p_version=1); ok("mon_compte", admin); ok("lire_reglages", admin); ok("apercu", admin); ok("statistiques", admin, p_jours=30); ok("export_partenaires", admin); ok("lister_journal", admin); ok("lister_domaines", admin)
 ok("approuver_domaine", admin, p_domaine="sdis-a.example"); ok("approuver_domaine", admin, p_domaine="sdis-b.example"); ok("retirer_domaine", admin, p_domaine="sdis-b.example")
 ok("creer_invitation", admin); ok("creer_invitation", admin); ok("lister_invitations", admin); ok("revoquer_invitation", admin, p_id=sql("select id from prive.invitations where utilise_le is null and genre = 'invitation' order by cree_le desc limit 1"))
 alice = inscrire("Alice", "infirmier", invitation())

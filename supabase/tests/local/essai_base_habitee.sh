@@ -5,7 +5,7 @@ set -euo pipefail
 I="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp)"; J="$(mktemp)"; trap 'rm -f "$T" "$J"' EXIT
 { cat <<'S'
 create function pg_temp.inscrire(p text, c text, m text) returns uuid language plpgsql as $$ declare u uuid := gen_random_uuid(); begin
-  insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', u || '@reel.invalid', jsonb_build_object('pseudo', p, 'metier', m, 'code', c, 'charte', 'oui'), now()); return u; end $$;
+  insert into auth.users (id, aud, role, email, raw_user_meta_data, email_confirmed_at) values (u, 'authenticated', 'authenticated', u || '@reel.invalid', jsonb_build_object('pseudo', p, 'metier', m, 'code', c, 'charte', '1'), now()); return u; end $$;
 select pg_temp.inscrire('Patron', prive.premiere_invitation(), 'medecin') is not null; select prive.nommer_premier_admin('Patron');
 S
 [ -n "${PLEINE:-}" ] && cat <<'S'

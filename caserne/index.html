@@ -13,23 +13,18 @@
 </head>
 <body>
 <svg class="cache" aria-hidden="true"><symbol id="vf" viewBox="0 0 20 20"><path fill="var(--verif)" d="M10 .8 17.6 3.6v5.6c0 4.8-3 8.3-7.6 10-4.6-1.7-7.6-5.2-7.6-10V3.6z"/><path fill="none" stroke="var(--verif-t)" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round" d="m6.200 9.900 2.700 2.700 5-5.300"/></symbol></svg>
-<!-- 1. Accueil et connexion -->
+<!-- 1. Accueil : la porte fermée pour un visiteur, les portes des salons pour un membre -->
 <main id="e-accueil" class="ecran accueil" hidden>
-  <section class="scene" aria-label="Les salons en ce moment">
-    <div class="scene-txt">
-      <a class="marque" href="https://sssm.fr/"><img src="logo.webp" alt="" width="52" height="52"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg><span>Retour à SSSM.FR</span></a>
-      <h1>La Caserne</h1>
-      <p class="sous">La communauté privée des personnels de santé des <span class="insec">sapeurs-pompiers.</span></p>
+  <section class="nuit" id="nuit" aria-label="La Caserne">
+    <div class="decor"><div class="nuit-ouverte"></div><div class="nuit-ferme"></div><div class="embrasure"><div class="rideau"><p class="peint">Vos collègues<br>sont derrière</p><p class="peint-n" id="nb-total"></p></div></div></div>
+    <h1 class="vh">La Caserne</h1>
+    <div class="nuit-txt">
+      <a class="marque" href="https://sssm.fr/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg><span>Retour à SSSM.FR</span></a>
+      <p class="accroche">La communauté privée des personnels de santé des <span class="insec">sapeurs-pompiers</span></p>
       <div class="cta-tel"><button type="button" class="btn" data-ouvre="connexion">Se connecter</button><button type="button" class="btn2" data-ouvre="invitation">Demander l’accès</button></div>
-      <p>De garde, d’astreinte ou simplement envie d’échanger ? Rejoignez vos collègues.</p>
-      <p class="prive">L’appartenance professionnelle de chaque membre est vérifiée.</p>
     </div>
-    <div class="batiment">
-      <div class="toit"><b id="nb-total">La Caserne</b></div>
-      <div class="portes" id="portes"></div>
-    </div>
-    <div class="sol"></div>
   </section>
+  <section class="portes" id="portes" aria-label="Les salons" hidden></section>
   <section class="acces" aria-label="Accès">
     <button type="button" class="lien ferme-tel" data-ouvre=""><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Revenir à l’accueil</button>
     <div class="onglets" role="tablist">
@@ -37,19 +32,20 @@
       <button role="tab" type="button" data-acces="invitation">Demander l’accès</button>
     </div>
     <div id="acces"></div>
-    <p class="indep">La Caserne est une communauté indépendante, animée par SSSM.FR. Ce n’est pas un service des SDIS ni du ministère de l’Intérieur.</p>
+    <div><p class="indep">La Caserne est une communauté indépendante, animée par SSSM.FR. Ce n’est pas un service des SDIS ni du ministère de l’Intérieur.</p><p class="textes"><a href="charte.html">Charte</a><a href="confidentialite.html">Confidentialité</a><a href="mentions-legales.html">Mentions légales</a></p></div>
   </section>
 </main>
 
 <!-- 2. Salons -->
 <main id="e-salons" class="ecran salons" data-vue="chat" hidden>
   <aside class="col-salons" aria-label="Salons">
-    <a class="marque" href="#accueil"><img src="logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Communauté indépendante</small></span></a>
+    <a class="marque" href="#accueil"><img src="logo.webp" alt="" width="40" height="40"><span>La Caserne<small>Voir les portes</small></span></a>
     <div class="liste" id="liste-salons"></div>
     <div class="moi" id="moi"></div>
   </aside>
   <section class="col-chat" aria-label="Conversation">
     <header class="tete" id="tete"></header>
+    <div class="vue-salon" id="vue-salon" aria-hidden="true"></div>
     <div class="fil" id="fil" role="log" aria-live="polite" tabindex="0"></div>
     <button class="nouveaux" id="nouveaux" type="button" hidden>Nouveaux messages</button>
     <div class="saisie-info" id="saisie-info" aria-live="off"></div>
@@ -72,7 +68,10 @@
 </main>
 
 <!-- Accès fermé : en attente, suspendu, banni ou non connecté -->
-<main id="e-verrou" class="ecran verrou" hidden></main>
+<main id="e-verrou" class="ecran verrou" hidden>
+  <section class="nuit" aria-hidden="true"><div class="decor"><div class="nuit-ouverte"></div><div class="nuit-ferme"></div><div class="embrasure"><div class="rideau"></div></div></div></section>
+  <section class="acces panneau" id="verrou"></section>
+</main>
 
 <!-- 3. Administration -->
 <main id="e-admin" class="ecran admin" hidden>
