@@ -26,6 +26,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://sssm.fr/#site", "url": "https://sssm.fr/", "name": "SSSM.FR", "alternateName": "Le site des officiers de santé sapeurs-pompiers", "inLanguage": "fr", "sameAs": ["https://www.facebook.com/sssm.fr/"]}, {"@type": "WebPage", "@id": "https://sssm.fr/", "url": "https://sssm.fr/", "name": "SSSM : emploi, concours et actualités des sapeurs-pompiers de santé – SSSM.FR", "description": "Service de santé et de secours médical (SSSM) des sapeurs-pompiers : offres d'emploi, concours, actualités et démarches pour les médecins, infirmiers et pharmaciens.", "inLanguage": "fr", "isPartOf": {"@id": "https://sssm.fr/#site"}, "primaryImageOfPage": "https://sssm.fr/assets/img/og-sssm.jpg"}]}</script>
 <!--/seo-->
+<style>
+.hero.voeux-2027 h1{margin:0 0 24px;font-size:clamp(2.6rem,5.2vw,4.6rem);line-height:1.04;letter-spacing:-.025em}
+.hero.voeux-2027 h1 span{display:block;color:var(--gold);font-size:1.25em;letter-spacing:.015em}
+.hero.voeux-2027 p.lead{color:#fff;text-wrap:pretty;line-height:1.55;margin-bottom:14px}
+.hero.voeux-2027 p.lead + p.lead{color:#dee7f5;margin-bottom:30px}
+@media(min-width:1101px){.hero.has-photo.voeux-2027{padding-block:0}.hero.has-photo.voeux-2027 .wrap{padding-block:clamp(70px,7vw,114px) clamp(118px,10vw,160px)}}
+@media(max-width:720px){.hero.voeux-2027 h1{margin-bottom:18px}.hero.voeux-2027 p.lead{font-size:1.05rem}.hero.voeux-2027 p.lead + p.lead{margin-bottom:22px}.hero.voeux-2027 .btn{font-size:.94rem;padding:10px 17px}}
+</style>
 </head>
 <body>
 <header class="site-header">
@@ -43,6 +51,38 @@
     <h1>La communauté du secours et de la santé des sapeurs-pompiers</h1>
     <p class="signature">Informer • Partager • Rassembler</p>
     <p class="lead">Médecins, pharmaciens, infirmiers, vétérinaires, psychologues : découvrez le SSSM, ses missions, et comment mettre vos compétences au service des sapeurs-pompiers et de la population. <span class="motto">Courage et dévouement.</span></p>
+    <!-- Vœux 2027 • Heure de Paris. Hors période ou sans JavaScript, conserver l’accueil habituel. -->
+<template id="voeux-2027" data-debut="2027-01-01T09:00:00+01:00" data-fin="2027-01-11T00:00:00+01:00">
+<h1>Belle année <span>2027</span></h1>
+<p class="lead">À tous les officiers de santé sapeurs-pompiers et à leurs proches, SSSM.FR adresse ses meilleurs vœux.</p>
+<p class="lead">Merci à celles et ceux qui prennent la garde, et aux familles qui s’organisent pour la rendre possible.</p>
+</template>
+<script>
+(function () {
+  const model = document.getElementById('voeux-2027');
+  const box = model.parentElement;
+  const hero = box.closest('.hero');
+  const ordinary = Array.from(box.children).filter(el => el.matches('h1, .eyebrow, .script, .signature, .lead'));
+  const wishes = Array.from(model.content.children);
+  const start = Date.parse(model.dataset.debut);
+  const end = Date.parse(model.dataset.fin);
+  let timer;
+  function refresh() {
+    clearTimeout(timer);
+    const now = Date.now();
+    const active = now >= start && now < end;
+    if (hero.classList.contains('voeux-2027') !== active) {
+      (active ? ordinary : wishes).forEach(el => el.remove());
+      (active ? wishes : ordinary).forEach(el => box.insertBefore(el, model));
+      hero.classList.toggle('voeux-2027', active);
+    }
+    if (now < end) timer = setTimeout(refresh, Math.min(2147483647, (now < start ? start : end) - now));
+  }
+  refresh();
+  window.addEventListener('pageshow', refresh);
+  document.addEventListener('visibilitychange', refresh);
+})();
+</script>
     <div class="btns">
       <a class="btn btn-primary" href="integrer.html">Devenir volontaire au SSSM</a>
       <a class="btn btn-ghost" href="le-sssm.html">Découvrir le SSSM</a>
